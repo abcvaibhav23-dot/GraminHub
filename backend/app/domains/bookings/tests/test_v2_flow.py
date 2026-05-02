@@ -1,7 +1,13 @@
+import os
+import pytest
+
 from app.tests.conftest import register_and_login
 
 
 def test_v2_booking_flow(client):
+    if os.getenv("ENABLE_V2_API", "0") != "1":
+        pytest.skip("v2 supplier/booking APIs are not enabled in this build")
+
     supplier_token = register_and_login(
         client,
         name="Supplier V2",

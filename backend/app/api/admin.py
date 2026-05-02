@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -29,7 +30,7 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
 class CategoryCreate(BaseModel):
-    key: str | None = Field(default=None, max_length=80)
+    key: Optional[str] = Field(default=None, max_length=80)
     name: str = Field(min_length=2, max_length=100)
     is_enabled: bool = Field(default=False)
 
@@ -310,7 +311,7 @@ def update_admin_site_settings(
     if payload.enable_supplier_whatsapp is not None:
         updates["enable_supplier_whatsapp"] = payload.enable_supplier_whatsapp
 
-    def _clean_contact(value: str | None, max_len: int = 100) -> str | None:
+    def _clean_contact(value: Optional[str], max_len: int = 100) -> Optional[str]:
         if value is None:
             return None
         cleaned = " ".join(value.strip().split())

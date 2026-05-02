@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
 from app.domains.suppliers.models import V2Supplier, V2SupplierDocument
@@ -12,14 +14,14 @@ class SupplierRepository:
         self._db = db
         self._tenant_id = tenant_id
 
-    def get(self, supplier_id: int) -> V2Supplier | None:
+    def get(self, supplier_id: int) -> Optional[V2Supplier]:
         return (
             self._db.query(V2Supplier)
             .filter(V2Supplier.tenant_id == self._tenant_id, V2Supplier.id == supplier_id)
             .first()
         )
 
-    def get_by_owner(self, owner_user_id: int) -> V2Supplier | None:
+    def get_by_owner(self, owner_user_id: int) -> Optional[V2Supplier]:
         return (
             self._db.query(V2Supplier)
             .filter(V2Supplier.tenant_id == self._tenant_id, V2Supplier.owner_user_id == owner_user_id)

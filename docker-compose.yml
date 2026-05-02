@@ -62,13 +62,16 @@ services:
       PUBLIC_SUPPORT_PHONE: ${PUBLIC_SUPPORT_PHONE:-+91-6362272078}
       PUBLIC_SUPPORT_WHATSAPP: ${PUBLIC_SUPPORT_WHATSAPP:-+91-6362272078}
       AI_SEARCH_ENABLED: ${AI_SEARCH_ENABLED:-0}
-      AI_SEARCH_ALLOWED_HOSTS: ${AI_SEARCH_ALLOWED_HOSTS:-localhost,127.0.0.1,graminhub.in,www.graminhub.in,graminhub.com,www.graminhub.com}
+      AI_SEARCH_ALLOWED_HOSTS: ${AI_SEARCH_ALLOWED_HOSTS:-localhost,127.0.0.1,graminhub.in,www.graminhub.in}
       AI_SEARCH_RATE_LIMIT_PER_MINUTE: ${AI_SEARCH_RATE_LIMIT_PER_MINUTE:-20}
       AI_SEARCH_TIMEOUT_SECONDS: ${AI_SEARCH_TIMEOUT_SECONDS:-12}
       AI_SEARCH_MAX_QUERY_CHARS: ${AI_SEARCH_MAX_QUERY_CHARS:-320}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5}
+      UPLOADS_ENABLED: ${UPLOADS_ENABLED:-1}
+      UPLOADS_DIR: ${UPLOADS_DIR:-/app/app/static/uploads}
+      UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-5242880}
     volumes:
       - ./backend:/app
       - ./backend/logs:/app/logs

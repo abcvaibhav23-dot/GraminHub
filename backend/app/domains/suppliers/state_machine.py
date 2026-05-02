@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
+from enum import Enum
 
 
-class SupplierStatus(StrEnum):
+class SupplierStatus(str, Enum):
     REGISTERED = "REGISTERED"
     DOCUMENT_SUBMITTED = "DOCUMENT_SUBMITTED"
     UNDER_REVIEW = "UNDER_REVIEW"
@@ -14,7 +14,7 @@ class SupplierStatus(StrEnum):
     SUSPENDED = "SUSPENDED"
 
 
-class SupplierAction(StrEnum):
+class SupplierAction(str, Enum):
     REGISTER = "REGISTER"
     SUBMIT_DOCUMENTS = "SUBMIT_DOCUMENTS"
     START_REVIEW = "START_REVIEW"

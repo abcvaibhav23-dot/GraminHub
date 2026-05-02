@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -101,7 +102,7 @@ class BookingService:
         *,
         booking_id: int,
         action: BookingAction,
-        supplier_owner_user_id: int | None,
+        supplier_owner_user_id: Optional[int],
     ) -> V2Booking:
         booking = self._repo.get(booking_id)
         if not booking:

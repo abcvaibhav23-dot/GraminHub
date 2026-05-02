@@ -113,4 +113,15 @@ def build_seo_keywords(limit: int = 260) -> list[str]:
 
 
 SEO_KEYWORDS = build_seo_keywords(limit=260)
-SEO_META_KEYWORDS = ", ".join(SEO_KEYWORDS)
+
+# Meta keywords must be compact (SEO/HTML practical limits).
+_meta = build_seo_keywords(limit=48)
+SEO_META_KEYWORDS = ", ".join(_meta)
+if len(SEO_META_KEYWORDS) > 1000:
+    trimmed: list[str] = []
+    for kw in _meta:
+        candidate = ", ".join([*trimmed, kw]) if trimmed else kw
+        if len(candidate) > 1000:
+            break
+        trimmed.append(kw)
+    SEO_META_KEYWORDS = ", ".join(trimmed)

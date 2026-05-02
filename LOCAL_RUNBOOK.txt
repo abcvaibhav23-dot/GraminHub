@@ -1,0 +1,282 @@
+GRAMINHUB - LOCAL RUNBOOK (SAVED DETAILS)
+
+Use this file as the single place for local dev/demo: endpoints, logins, env, and sanity steps.
+
+=====================================================================
+STEP-BY-STEP EXECUTION PLAN (FOLLOW IN ORDER)
+=====================================================================
+
+Use this section as the strict sequence for review, fix, and release.
+
+1) PRECHECK (repo + branch + docker)
+   - cd /Users/vpt/workspace/GraminHub
+   - git status --short --branch
+   - docker info
+   PASS if git opens normally and docker daemon is reachable.
+   BLOCKED if docker daemon is not running.
+
+2) START LOCAL STACK
+   - docker compose up -d --build db backend pgadmin
+   - curl -fsS http://localhost:8000/health
+   PASS if health returns JSON with status=ok.
+
+3) RESET + SEED DEMO DATA
+   - make demo-ready
+   PASS if demo users/suppliers are recreated.
+
+4) BACKEND QUALITY GATE
+   - make sanity
+   PASS if compile + pytest pass.
+   Note: E2E runs only when backend is reachable.
+
+5) E2E FLOW CHECK (critical user journeys)
+   - make e2e
+   PASS if guest, user, supplier, admin flows pass.
+   If fail: fix and rerun until PASS.
+
+6) LIVE DOMAIN CHECK (production)
+   - curl -I https://www.graminhub.in/
+   - curl -I https://www.graminhub.in/sitemap.xml
+   PASS if primary domain returns 200 and sitemap is reachable.
+
+7) SEO/INDEXING CHECK
+   - Verify title, description, canonical, robots, sitemap.
+   - Ensure sitemap and robots use active host/domain.
+   PASS if no hardcoded wrong domain.
+
+8) AI-AGENTS REVIEW PASS (optional but recommended)
+   Repo: /Users/vpt/workspace/AI-Agents-Course
+   - Set OPENAI_API_KEY and RAPID_API_KEY
+   - Run agent scripts for website review
+   PASS if agent report generated without runtime errors.
+
+9) RELEASE READINESS CHECKLIST
+   - No failing tests
+   - No 401 role mismatch in login flows
+   - Supplier/admin actions verified
+   - No obvious UI language toggle regressions
+   - Commit only required files
+   PASS means ready to commit and merge.
+
+10) POST-DEPLOY SMOKE
+   - Open home/login/register/admin/supplier pages
+   - Run one booking flow and one supplier listing flow
+   - Recheck /health and /sitemap.xml
+   PASS means deployment is stable.
+
+=====================================================================
+TWO-REPO WORKFLOW (HOW THEY WORK TOGETHER)
+=====================================================================
+
+- GraminHub repo:
+  Production app code (backend, templates, APIs, auth, role flows).
+  This is what gets deployed.
+
+- AI-Agents repo:
+  Analysis/automation toolkit used to audit pages and suggest fixes.
+  This does not serve end-user traffic directly.
+
+Flow:
+1. Deploy GraminHub.
+2. Run AI-Agents against live URL.
+3. Apply fixes back in GraminHub.
+4. Redeploy GraminHub.
+
+=====================================================================
+QUICK START (DOCKER, RECOMMENDED)
+=====================================================================
+
+cd GraminHub
+docker compose up -d --build db backend pgadmin
+make demo-ready
+curl -fsS http://localhost:8000/health
+make sanity
+
+Notes:
+- make demo-ready RESETS/TRUNCATES local DB tables and re-seeds demo data.
+- make sanity runs: compile + pytest + healthcheck + E2E (if backend reachable).
+
+=====================================================================
+LOCAL URLS / "DOMAIN"
+=====================================================================
+
+App/UI:   http://localhost:8000/
+Health:  http://localhost:8000/health
+pgAdmin: http://localhost:5050/browser/
+Postgres: localhost:5432
+
+=====================================================================
+DEMO ACCOUNTS (GRAMINHUB APP)
+=====================================================================
+
+Login method: phone + OTP (NOT username/password).
+
+After running: make demo-ready
+- Admin phone:    9000000001  (allowlisted via ADMIN_PHONE_ALLOWLIST)
+- User phone:     9000000002
+- Supplier phone: 9000000003
+- Supplier phone: 9000000004
+
+OTP behavior (local/dev default):
+- docker-compose sets OTP_EXPOSE_IN_RESPONSE=1
+- POST /api/auth/otp/request returns JSON field: otp
+- POST /api/auth/otp/verify returns JSON field: access_token (JWT)
+
+=====================================================================
+DATABASE LOGIN (POSTGRES)
+=====================================================================
+
+Host:     localhost
+Port:     5432
+Database: marketplace
+Username: marketplace
+Password: marketplace
+
+Connection strings:
+- From host tools:     postgresql://marketplace:marketplace@localhost:5432/marketplace
+- From backend container: postgresql+psycopg2://marketplace:marketplace@db:5432/marketplace
+
+=====================================================================
+PGADMIN LOGIN
+=====================================================================
+
+URL:      http://localhost:5050/browser/
+Email:    admin@example.com
+Password: change-me
+
+=====================================================================
+ENVIRONMENT (KEY VALUES)
+=====================================================================
+
+Docker Compose sets these for backend (defaults):
+- UI_MODE=v2
+- APP_ENV=development
+- DB_BOOTSTRAP_MODE=migrations
+- DATABASE_URL=postgresql+psycopg2://marketplace:marketplace@db:5432/marketplace
+- JWT_SECRET_KEY=change-me
+- ADMIN_PHONE_ALLOWLIST=9000000001
+- OTP_EXPOSE_IN_RESPONSE=1
+
+File-based env (recommended for local secrets):
+- backend/.env is git-ignored
+- create it via: cp backend/.env.example backend/.env
+- do NOT commit real secrets into the repo
+
+=====================================================================
+SECRETS / API KEYS (WHAT EXISTS, WHERE TO SET)
+=====================================================================
+
+Set real values in backend/.env (local) or deployment env vars (prod).
+
+JWT:
+- JWT_SECRET_KEY (default is change-me; change for any real deployment)
+
+OTP webhook delivery (optional):
+- OTP_DELIVERY_MODE=console or webhook
+- OTP_WEBHOOK_URL (empty by default)
+- OTP_WEBHOOK_TOKEN (empty by default)
+- OTP_HASH_PEPPER (optional; falls back to JWT_SECRET_KEY if empty)
+
+OpenAI (only used if AI search is enabled):
+- AI_SEARCH_ENABLED=1
+- OPENAI_API_KEY (empty by default; provide your own)
+- OPENAI_BASE_URL=https://api.openai.com/v1
+- OPENAI_MODEL=gpt-5
+
+Uploads (supplier service images):
+- UPLOADS_ENABLED=1 (dev only; production must keep it disabled)
+- UPLOADS_DIR (defaults to backend/app/static/uploads in non-prod)
+- UPLOAD_MAX_BYTES (default 5242880 = 5MB)
+
+See the effective env inside the running backend container:
+- docker compose exec -T backend env | sort
+
+=====================================================================
+FULL SANITY CHECKLIST
+=====================================================================
+
+1) Start stack:
+   docker compose up -d --build db backend pgadmin
+
+2) Reset + seed demo DB:
+   make demo-ready
+
+3) Validate:
+   make sanity
+
+Optional:
+- make e2e-v2 (skips unless ENABLE_V2_API=1)
+
+=====================================================================
+PYTHON / VENV DETAILS
+=====================================================================
+
+Recommended Python for this repo:
+- Python >= 3.11 (see pyproject.toml: requires-python)
+
+Local virtualenv (non-Docker) suggestion:
+- Create venv:   python3 -m venv backend/venv
+- Activate:      source backend/venv/bin/activate
+- Install deps:  pip install -r backend/requirements.txt
+- Run backend:   uvicorn app.main:app --reload  (from backend/)
+
+Notes:
+- backend/venv is git-ignored (do not commit).
+- Docker backend uses python:3.11-slim (see backend/Dockerfile).
+
+=====================================================================
+HOSTING / DEPLOYMENT (PRODUCTION)
+=====================================================================
+
+This repo includes Vercel deployment wiring:
+- vercel.json rewrites all routes to: api/index.py
+- api/index.py imports backend/app/main.py FastAPI app (ASGI)
+- requirements.txt at repo root includes: -r backend/requirements.txt
+
+Production domain(s) referenced in code/docs:
+- https://graminhub.in
+- https://www.graminhub.in
+
+Production env variables you MUST set (example list):
+- APP_ENV=production
+- DEBUG=0
+- DATABASE_URL=(managed Postgres connection string)
+- JWT_SECRET_KEY=(strong secret)
+- OTP_EXPOSE_IN_RESPONSE=0
+- OTP_DELIVERY_MODE=webhook (and configure OTP_WEBHOOK_URL / OTP_WEBHOOK_TOKEN)
+- CORS_ORIGINS=https://graminhub.in,https://www.graminhub.in
+
+Important code note:
+- Sitemap/robots URLs are hardcoded to https://graminhub.in in backend/app/main.py.
+  If you deploy to a different domain, update those strings.
+
+=====================================================================
+DOMAIN / DNS (HOSTINGER TEMPLATE)
+=====================================================================
+
+No Hostinger credentials are stored in this repo.
+Save these in your password manager and fill in the blanks here:
+
+- Registrar / DNS provider: Hostinger
+- Hostinger panel URL: (fill) https://hpanel.hostinger.com/
+- Hostinger login email: (fill)
+- Hostinger login password: (fill - store in password manager, not git)
+
+Domain(s):
+- Primary: graminhub.in
+- Secondary: www.graminhub.in
+
+DNS to hosting (Vercel or other):
+- Use the DNS records shown in your hosting provider dashboard.
+- If using Vercel, add the domain in Vercel and copy the exact records Vercel provides.
+
+=====================================================================
+GITHUB / DOCKER NOTES
+=====================================================================
+
+GitHub remote:
+- https://github.com/abcvaibhav23-dot/GraminHub.git
+
+Docker/registries:
+- Uses public images (postgres, dpage/pgadmin4) + local backend build
+- No Docker Hub username/password required unless you push to a private registry

@@ -18,7 +18,8 @@ class Settings:
     APP_NAME: str = os.getenv("APP_NAME", "GraminHub")
     APP_ENV: str = os.getenv("APP_ENV", "development")
     DEBUG: bool = os.getenv("DEBUG", "0") == "1"
-    UI_MODE: str = os.getenv("UI_MODE", "v1").strip().lower()
+    # Default to v2 to avoid serving legacy UI when running locally without env vars.
+    UI_MODE: str = os.getenv("UI_MODE", "v2").strip().lower()
     SHOW_DEMO_HINTS: bool = os.getenv(
         "SHOW_DEMO_HINTS",
         "0" if os.getenv("APP_ENV", "development").lower() == "production" else "0",
@@ -67,7 +68,7 @@ class Settings:
     AI_SEARCH_ENABLED: bool = os.getenv("AI_SEARCH_ENABLED", "0") == "1"
     AI_SEARCH_ALLOWED_HOSTS: str = os.getenv(
         "AI_SEARCH_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,graminhub.in,www.graminhub.in,graminhub.com,www.graminhub.com",
+        "localhost,127.0.0.1,graminhub.in,www.graminhub.in",
     )
     AI_SEARCH_RATE_LIMIT_PER_MINUTE: int = int(os.getenv("AI_SEARCH_RATE_LIMIT_PER_MINUTE", "20"))
     AI_SEARCH_TIMEOUT_SECONDS: float = float(os.getenv("AI_SEARCH_TIMEOUT_SECONDS", "12"))
@@ -76,6 +77,15 @@ class Settings:
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "").strip()
     OPENAI_BASE_URL: str = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
     OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-5").strip()
+
+    # Uploads (supplier service images)
+    # NOTE: For serverless/ephemeral filesystems, prefer external object storage.
+    UPLOADS_ENABLED: bool = os.getenv(
+        "UPLOADS_ENABLED",
+        "0" if os.getenv("APP_ENV", "development").lower() == "production" else "1",
+    ) == "1"
+    UPLOADS_DIR: str = os.getenv("UPLOADS_DIR", str(BASE_DIR / "app" / "static" / "uploads")).strip()
+    UPLOAD_MAX_BYTES: int = int(os.getenv("UPLOAD_MAX_BYTES", "5242880"))  # 5MB
 
 
 settings = Settings()
@@ -112,6 +122,9 @@ if settings.APP_ENV.lower() == "production":
         raise RuntimeError("CORS_ORIGINS must be set in production")
     if settings.AI_SEARCH_ENABLED and not settings.OPENAI_API_KEY:
         raise RuntimeError("OPENAI_API_KEY is required when AI_SEARCH_ENABLED=1")
+    if settings.UPLOADS_ENABLED:
+        # Vercel/serverless deployments often have ephemeral filesystem; require explicit operator choice.
+        raise RuntimeError("UPLOADS_ENABLED must be disabled in production (use external storage instead)")
 
 _default_log_dir = BASE_DIR / "logs"
 try:

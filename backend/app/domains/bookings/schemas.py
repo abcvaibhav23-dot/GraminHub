@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -29,9 +30,9 @@ class BookingOut(BaseModel):
 class BookingEventOut(BaseModel):
     id: int
     action: str
-    from_state: str | None
+    from_state: Optional[str]
     to_state: str
-    actor_user_id: int | None
+    actor_user_id: Optional[int]
     created_at: datetime
 
     model_config = {"from_attributes": True}

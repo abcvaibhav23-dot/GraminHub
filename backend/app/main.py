@@ -358,21 +358,31 @@ def health_check():
 
 
 @app.get("/robots.txt", include_in_schema=False)
-def robots_txt() -> PlainTextResponse:
+def robots_txt(request: Request) -> PlainTextResponse:
+    forwarded_proto = request.headers.get("x-forwarded-proto")
+    forwarded_host = request.headers.get("x-forwarded-host")
+    scheme = forwarded_proto or request.url.scheme
+    host = forwarded_host or request.url.netloc
+    public_base_url = f"{scheme}://{host}"
     content = (
         "User-agent: *\n"
         "Allow: /\n"
-        "Sitemap: https://graminhub.in/sitemap.xml\n"
+        f"Sitemap: {public_base_url}/sitemap.xml\n"
     )
     return PlainTextResponse(content=content)
 
 
 @app.get("/sitemap.xml", include_in_schema=False)
-def sitemap_xml() -> Response:
+def sitemap_xml(request: Request) -> Response:
+    forwarded_proto = request.headers.get("x-forwarded-proto")
+    forwarded_host = request.headers.get("x-forwarded-host")
+    scheme = forwarded_proto or request.url.scheme
+    host = forwarded_host or request.url.netloc
+    public_base_url = f"{scheme}://{host}"
     urls = ["/", "/login", "/register", "/supplier-dashboard", "/admin-dashboard", "/privacy"]
     lastmod = datetime.utcnow().date().isoformat()
     body = "".join(
-        f"<url><loc>https://graminhub.in{path}</loc><lastmod>{lastmod}</lastmod></url>"
+        f"<url><loc>{public_base_url}{path}</loc><lastmod>{lastmod}</lastmod></url>"
         for path in urls
     )
     xml = (

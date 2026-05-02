@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
 from app.domains.bookings.models import V2Booking, V2BookingEvent
@@ -24,7 +26,7 @@ class BookingRepository:
         self._db.refresh(event)
         return event
 
-    def get(self, booking_id: int) -> V2Booking | None:
+    def get(self, booking_id: int) -> Optional[V2Booking]:
         return (
             self._db.query(V2Booking)
             .filter(V2Booking.tenant_id == self._tenant_id, V2Booking.id == booking_id)

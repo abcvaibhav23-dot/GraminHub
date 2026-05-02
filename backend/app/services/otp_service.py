@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -59,7 +60,7 @@ def create_otp_challenge(
     *,
     phone: str,
     role: str,
-    requested_ip: str | None = None,
+    requested_ip: Optional[str] = None,
 ) -> tuple[OtpChallenge, str]:
     now = _utcnow()
     _cleanup_old_challenges(db, now=now)
