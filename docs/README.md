@@ -62,4 +62,10 @@ Do not reset the PostgreSQL database. The previous SQLite database at `/tmp/gram
 - Existing PostgreSQL row counts were unchanged by the switch. The SQLite copy remains offline and unmodified; its 3 users were not merged because identity conflicts have not been reviewed.
 - Docker Compose configuration, Python version metadata, runbooks, and E2E defaults now use the canonical port/database. `make sanity` skips mutating live E2E unless explicitly opted in.
 
+**Pending external configuration — 2026-12-27: Vercel database URL.**
+
+- Deployment logs showed the function connecting to `localhost:5432`; the deployment was not receiving a usable managed `DATABASE_URL`.
+- Vercel deployments now fail with an explicit configuration error instead of attempting a local database fallback. Set the managed URL in the deployment's Vercel environment scope (Preview or Production) and redeploy; the secret value is not stored in this repository. Deployment success is not yet verified.
+- Full backend suite passed on Python 3.12.16: 41 passed, 1 skipped. Live E2E remains opt-in to protect the persistent database.
+
 At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.

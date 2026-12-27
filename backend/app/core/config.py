@@ -12,6 +12,15 @@ from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BASE_DIR / ".env")
+IS_VERCEL_DEPLOYMENT = (
+    os.getenv("VERCEL", "").lower() == "1"
+    or os.getenv("VERCEL_ENV", "").lower() in {"preview", "production"}
+)
+DEFAULT_DATABASE_URL = (
+    ""
+    if IS_VERCEL_DEPLOYMENT
+    else "postgresql+psycopg2://marketplace:marketplace@localhost:5432/marketplace"
+)
 
 
 class Settings:
@@ -33,7 +42,7 @@ class Settings:
     ).strip().lower()
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "postgresql+psycopg2://marketplace:marketplace@localhost:5432/marketplace",
+        DEFAULT_DATABASE_URL,
     )
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "change-me-in-env")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
@@ -94,6 +103,13 @@ if settings.UI_MODE not in {"v1", "v2"}:
     raise RuntimeError("UI_MODE must be 'v1' or 'v2'")
 if settings.DB_BOOTSTRAP_MODE not in {"runtime", "migrations"}:
     raise RuntimeError("DB_BOOTSTRAP_MODE must be 'runtime' or 'migrations'")
+if not settings.DATABASE_URL.strip():
+    error = (
+        "DATABASE_URL must be configured for Vercel deployments"
+        if IS_VERCEL_DEPLOYMENT
+        else "DATABASE_URL must be configured"
+    )
+    raise RuntimeError(error)
 
 if settings.OTP_CODE_LENGTH < 4 or settings.OTP_CODE_LENGTH > 8:
     raise RuntimeError("OTP_CODE_LENGTH must be between 4 and 8")
