@@ -171,3 +171,103 @@ def test_admin_can_manage_users_suppliers_and_items(client):
     search = client.get("/api/suppliers/search")
     assert search.status_code == 200
     assert all(row["id"] != supplier_id for row in search.json())  # hidden until at least one active item exists
+
+
+def test_admin_category_activation_controls_supplier_listings(client):
+    admin_token = register_and_login(
+        client,
+        name="Admin Category Manager",
+        email="admin-category-manager@example.com",
+        password="secret123",
+        role="admin",
+    )
+    buyer_token = register_and_login(
+        client,
+        name="Buyer Category Guard",
+        email="buyer-category-guard@example.com",
+        password="secret123",
+        role="user",
+    )
+
+    created = client.post(
+        "/api/admin/categories",
+        json={"name": "  Farm   Tools  "},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert created.status_code == 200
+    category = next(
+        row
+        for row in client.get("/api/suppliers/categories").json()
+        if row["name"] == "Farm Tools"
+    )
+    category_id = category["id"]
+    assert category["is_enabled"] is False
+
+    forbidden_update = client.patch(
+        f"/api/admin/categories/{category_id}",
+        json={"is_enabled": True},
+        headers={"Authorization": f"Bearer {buyer_token}"},
+    )
+    assert forbidden_update.status_code == 403
+
+    supplier_token = register_and_login(
+        client,
+        name="Farm Tools Supplier",
+        email="farm-tools-supplier@example.com",
+        password="secret123",
+        role="supplier",
+    )
+    profile = client.post(
+        "/api/suppliers/profile",
+        json={"business_name": "Farm Tools Shop", "phone": "9555550101", "address": "Farm Road"},
+        headers={"Authorization": f"Bearer {supplier_token}"},
+    )
+    assert profile.status_code == 200
+
+    disabled_service = client.post(
+        "/api/suppliers/services",
+        json={"category_id": category_id, "item_name": "Seed Drill"},
+        headers={"Authorization": f"Bearer {supplier_token}"},
+    )
+    assert disabled_service.status_code == 400
+
+    enabled_category = client.patch(
+        f"/api/admin/categories/{category_id}",
+        json={"is_enabled": True},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert enabled_category.status_code == 200
+    assert enabled_category.json()["is_enabled"] is True
+
+    service = client.post(
+        "/api/suppliers/services",
+        json={"category_id": category_id, "item_name": "Seed Drill"},
+        headers={"Authorization": f"Bearer {supplier_token}"},
+    )
+    assert service.status_code == 200
+    service_id = service.json()["id"]
+
+    supplier_id = profile.json()["id"]
+    approved = client.post(
+        f"/api/admin/suppliers/{supplier_id}/approve",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert approved.status_code == 200
+    visible = client.get("/api/suppliers/search", params={"category_id": category_id})
+    assert any(row["id"] == supplier_id for row in visible.json())
+
+    disabled_category = client.patch(
+        f"/api/admin/categories/{category_id}",
+        json={"is_enabled": False},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert disabled_category.status_code == 200
+    hidden = client.get("/api/suppliers/search", params={"category_id": category_id})
+    assert all(row["id"] != supplier_id for row in hidden.json())
+
+    rejected_reassignment = client.put(
+        f"/api/suppliers/services/{service_id}",
+        json={"category_id": category_id},
+        headers={"Authorization": f"Bearer {supplier_token}"},
+    )
+    assert rejected_reassignment.status_code == 400

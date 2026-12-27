@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any
+from typing import Any, Optional
 
 import httpx
 
@@ -52,6 +52,30 @@ class OpenAIResponsesClient:
             "दिए गए schema के अनुसार केवल valid JSON लौटाएं।"
         )
 
+    def _extract_output_text(self, data: dict[str, Any]) -> Optional[str]:
+        output_text = data.get("output_text")
+        if isinstance(output_text, str) and output_text.strip():
+            return output_text
+
+        # Best-effort compatibility with other OpenAI response shapes.
+        choices = data.get("choices")
+        if isinstance(choices, list) and choices:
+            choice = choices[0]
+            if isinstance(choice, dict):
+                message = choice.get("message")
+                if isinstance(message, dict):
+                    content = message.get("content")
+                    if isinstance(content, str) and content.strip():
+                        return content
+
+        for item in data.get("output", []) or []:
+            for content in item.get("content", []) or []:
+                if content.get("type") in {"output_text", "text"}:
+                    text = content.get("text")
+                    if isinstance(text, str) and text.strip():
+                        return text
+        return None
+
     async def search(self, *, query: str, language: LangMode) -> AISearchOut:
         if not self._api_key:
             raise ServiceError("AI search is not configured (missing OPENAI_API_KEY).", status_code=503)
@@ -63,9 +87,9 @@ class OpenAIResponsesClient:
             "input": [
                 {
                     "role": "system",
-                    "content": [{"type": "text", "text": self._system_prompt(language)}],
+                    "content": self._system_prompt(language),
                 },
-                {"role": "user", "content": [{"type": "text", "text": query}]},
+                {"role": "user", "content": query},
             ],
             "text": {
                 "format": {
@@ -89,7 +113,7 @@ class OpenAIResponsesClient:
             raise ServiceError("AI service returned an error. Try again.", status_code=503)
 
         data = resp.json()
-        output_text = data.get("output_text") or ""
+        output_text = self._extract_output_text(data)
         if not output_text:
             raise ServiceError("AI response was empty. Try again.", status_code=503)
 
@@ -104,4 +128,3 @@ class OpenAIResponsesClient:
         except Exception as exc:
             logger.warning("OpenAI JSON did not match schema: %s payload=%s", str(exc), payload)
             raise ServiceError("AI returned an unexpected response. Try again.", status_code=503) from exc
-

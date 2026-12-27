@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -13,11 +13,13 @@ from app.core.exceptions import ConflictError
 from app.core.security import require_roles
 from app.models.booking import Booking
 from app.models.category import Category
+from app.models.requirement import RequirementLead
 from app.models.supplier import Supplier
 from app.models.user import User
 from app.schemas.booking_schema import BookingOut
-from app.schemas.supplier_schema import SupplierCreate
+from app.schemas.supplier_schema import CategoryOut, SupplierCreate
 from app.schemas.supplier_schema import SupplierOut
+from app.schemas.requirement_schema import RequirementLeadOut
 from app.schemas.site_setting_schema import SiteSettingsOut, SiteSettingsUpdate
 from app.schemas.user_schema import MessageResponse, UserOut
 from app.services.supplier_service import create_supplier_profile, delete_supplier_service
@@ -33,6 +35,14 @@ class CategoryCreate(BaseModel):
     key: Optional[str] = Field(default=None, max_length=80)
     name: str = Field(min_length=2, max_length=100)
     is_enabled: bool = Field(default=False)
+
+
+class CategoryUpdate(BaseModel):
+    is_enabled: bool
+
+
+class RequirementStatusUpdate(BaseModel):
+    status: Literal["pending", "approved", "rejected"]
 
 
 def _category_key_from_name(name: str) -> str:
@@ -262,21 +272,82 @@ def delete_supplier_item_by_service_id(
     return MessageResponse(message="Supplier item deleted")
 
 
+@router.get("/requirements", response_model=list[RequirementLeadOut])
+def list_requirement_leads_for_admin(
+    _: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> list[RequirementLeadOut]:
+    return db.query(RequirementLead).order_by(RequirementLead.created_at.desc()).all()
+
+
+@router.patch("/requirements/{lead_id}", response_model=RequirementLeadOut)
+def update_requirement_status(
+    lead_id: int,
+    payload: RequirementStatusUpdate,
+    _: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> RequirementLeadOut:
+    lead = db.query(RequirementLead).filter(RequirementLead.id == lead_id).first()
+    if not lead:
+        raise HTTPException(status_code=404, detail="Requirement not found")
+
+    lead.status = payload.status
+    db.commit()
+    db.refresh(lead)
+    return lead
+
+
+@router.delete("/requirements/{lead_id}", response_model=MessageResponse)
+def delete_requirement_for_admin(
+    lead_id: int,
+    _: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    lead = db.query(RequirementLead).filter(RequirementLead.id == lead_id).first()
+    if not lead:
+        raise HTTPException(status_code=404, detail="Requirement not found")
+    db.delete(lead)
+    db.commit()
+    return MessageResponse(message="Requirement deleted")
+
+
 @router.post("/categories", response_model=MessageResponse)
 def create_category_endpoint(
     payload: CategoryCreate,
     _: User = Depends(require_roles("admin")),
     db: Session = Depends(get_db),
 ) -> MessageResponse:
-    key = (payload.key or "").strip().lower() or _category_key_from_name(payload.name)
-    exists = db.query(Category).filter((Category.key == key) | (Category.name == payload.name)).first()
+    name = " ".join(payload.name.strip().split())
+    if len(name) < 2:
+        raise HTTPException(status_code=400, detail="Category name is required")
+
+    key = (payload.key or "").strip().lower() or _category_key_from_name(name)
+    exists = db.query(Category).filter((Category.key == key) | Category.name.ilike(name)).first()
     if exists:
         raise ConflictError("Category already exists")
 
-    db.add(Category(key=key, name=payload.name, is_enabled=payload.is_enabled))
+    db.add(Category(key=key, name=name, is_enabled=payload.is_enabled))
     db.commit()
-    logger.info("Category created name=%s", payload.name)
+    logger.info("Category created name=%s", name)
     return MessageResponse(message="Category created")
+
+
+@router.patch("/categories/{category_id}", response_model=CategoryOut)
+def update_category_endpoint(
+    category_id: int,
+    payload: CategoryUpdate,
+    _: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> CategoryOut:
+    category = db.query(Category).filter(Category.id == category_id).first()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+
+    category.is_enabled = payload.is_enabled
+    db.commit()
+    db.refresh(category)
+    logger.info("Category updated id=%s is_enabled=%s", category.id, category.is_enabled)
+    return category
 
 
 @router.get("/site-settings", response_model=SiteSettingsOut)

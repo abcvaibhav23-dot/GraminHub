@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 
 class UserCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: str
-    phone: str | None = Field(default=None, min_length=7, max_length=30)
+    phone: Optional[str] = Field(default=None, min_length=7, max_length=30)
     password: str = Field(min_length=6, max_length=128)
     role: str = Field(default="user")
 
@@ -19,23 +20,23 @@ class UserOut(BaseModel):
     id: int
     name: str
     email: str
-    phone: str | None = None
+    phone: Optional[str] = None
     role: str
     blocked: bool = False
     created_at: datetime
 
 
 class UserUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=120)
-    email: str | None = None
-    phone: str | None = Field(default=None, min_length=7, max_length=30)
-    password: str | None = Field(default=None, min_length=6, max_length=128)
+    name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    email: Optional[str] = None
+    phone: Optional[str] = Field(default=None, min_length=7, max_length=30)
+    password: Optional[str] = Field(default=None, min_length=6, max_length=128)
 
 
 class PhoneOtpRequest(BaseModel):
     phone: str = Field(min_length=7, max_length=20)
     role: str = Field(default="user")
-    name: str | None = Field(default=None, min_length=2, max_length=120)
+    name: Optional[str] = Field(default=None, min_length=2, max_length=120)
 
 
 class PhoneOtpVerify(BaseModel):

@@ -15,12 +15,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import inspect, text
 
-from app.api import admin, auth, bookings, public, suppliers, users
+from app.api import admin, admin_analytics, auth, bookings, public, requirements, suppliers, users
 from app.core.config import Base, engine, settings, SessionLocal
 from app.core.exceptions import ServiceError
 from app.core.logging_config import setup_logging
 from app.core.request_context import set_request_id
-from app.core.seo_keywords import SEO_KEYWORDS, SEO_META_KEYWORDS
+from app.core.seo_keywords import SEO_META_KEYWORDS
 from app.services.supplier_service import seed_default_categories, sync_supplier_id_sequence
 from app.services.site_setting_service import seed_site_settings
 from app import models  # noqa: F401 - ensures model metadata is imported
@@ -109,7 +109,6 @@ async def security_headers_middleware(request: Request, call_next):
 APP_DIR = Path(__file__).resolve().parent
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
-templates.env.globals["seo_keywords_cloud"] = SEO_KEYWORDS
 templates.env.globals["seo_keywords_meta"] = SEO_META_KEYWORDS
 templates.env.globals["public_support_email"] = settings.PUBLIC_SUPPORT_EMAIL
 templates.env.globals["public_support_phone"] = settings.PUBLIC_SUPPORT_PHONE
@@ -400,6 +399,8 @@ app.include_router(suppliers.router)
 app.include_router(bookings.router)
 app.include_router(public.router)
 app.include_router(admin.router)
+app.include_router(requirements.router)
+app.include_router(admin_analytics.router)
 
 # v2 (Clean Architecture) routers are mounted alongside v1 during migration.
 app.include_router(v2_suppliers_router)

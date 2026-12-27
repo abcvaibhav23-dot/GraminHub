@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, ForbiddenError
@@ -115,7 +116,7 @@ def get_or_create_phone_role_user(
     *,
     phone: str,
     role: str,
-    name: str | None = None,
+    name: Optional[str] = None,
 ) -> User:
     normalized_role = (role or "").strip().lower()
     safe_role = normalized_role if normalized_role in OTP_LOGIN_ROLES else "user"

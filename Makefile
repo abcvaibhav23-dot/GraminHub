@@ -73,7 +73,7 @@ db-backup:
 
 # Run live end-to-end API scenario against running backend.
 e2e:
-	@./scripts/e2e.sh
+	@./scripts/e2e_auto.sh
 
 # Run v2 API end-to-end scenario against running backend.
 e2e-v2:

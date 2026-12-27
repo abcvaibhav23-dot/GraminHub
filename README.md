@@ -19,13 +19,15 @@ To serve the new simplified UI at `/`, set:
 
 ## 1) What This Repository Contains
 
-- Role-based platform: `guest`, `user`, `supplier`, `admin`
+- Marketplace roles: Guest, Buyer (stored as API/database role `user`), Supplier, Admin
 - Supplier discovery, call logging, WhatsApp booking, review/rating
-- Admin controls: approve, block/unblock, delete supplier/user, categories, booking visibility
+- Admin controls: approve, block/unblock, delete supplier/account, categories, booking visibility
 - Supplier controls: create/edit profiles, add/edit services, booking list
 - In-page authenticated profile editor (navbar `Profile` button modal)
 - Docker-first local setup (`db`, `backend`, optional `pgadmin`)
 - Seeded demo data and repeatable E2E script
+
+For the persistent coding workflow and latest task handoff, see [docs/README.md](docs/README.md).
 
 ## 2) Tech Stack
 
@@ -199,7 +201,7 @@ make db-seed-demo
 Demo credentials:
 
 - Admin (Owner): phone `9000000001` (OTP login, allowlisted)
-- Buyer/User: phone `9000000002` (OTP login)
+- Buyer: phone `9000000002` (OTP login)
 - Supplier 1: phone `9000000003` (OTP login)
 - Supplier 2: phone `9000000004` (OTP login)
 - Guest: no login required
@@ -243,7 +245,7 @@ Profile editing:
 
 ## 11) Role Flows (Demo + Real)
 
-### Buyer/User flow
+### Buyer flow
 
 ```mermaid
 flowchart TD
@@ -268,7 +270,7 @@ flowchart TD
 
 ### Owner/Admin role (Production guidance)
 
-Admin is an **operations** role, not a normal user role.
+Admin is an **operations** role, not a buyer role.
 
 - Allowlist: Admin OTP login works only for phone numbers in `ADMIN_PHONE_ALLOWLIST`.
 - Supplier ops: approve/verify suppliers, block/unblock suspicious accounts, handle disputes.
@@ -364,7 +366,7 @@ Language switch note:
 
 ## 11) API Surface (By Role)
 
-### Public/Guest/User
+### Public/Guest/Buyer
 
 - `GET /api/suppliers/categories`
 - `GET /api/suppliers/search`
@@ -412,7 +414,7 @@ Language switch note:
 - Guest WhatsApp booking
 - Guest direct call
 
-### User
+### Buyer
 
 - Login
 - Navbar Profile modal edit
@@ -433,7 +435,7 @@ Language switch note:
 - Login
 - Approve supplier ID from pending list
 - Block/unblock supplier
-- Delete supplier/user by ID
+- Delete supplier or account by ID
 - Category create
 - View all bookings
 
@@ -472,7 +474,7 @@ CORS_ORIGINS=https://graminhub.in,https://www.graminhub.in
 - All routes are rewritten to FastAPI app, so `/`, `/login`, `/admin-dashboard`, APIs, and static assets resolve through the same backend function.
 - Root `requirements.txt` points to `backend/requirements.txt` for Vercel dependency install.
 - Root `pyproject.toml` is included with a valid `[project]` table so Vercel/uv install step does not fail.
-- Python runtime is resolved from `pyproject.toml` (`requires-python = ">=3.12"`).
+- Python runtime is resolved from `pyproject.toml` (`requires-python = ">=3.11"`).
 - `vercel.json` intentionally avoids legacy `builds` and explicit function runtime blocks.
 - SEO support includes `robots.txt`, `sitemap.xml`, Open Graph tags, and a generated keyword corpus (`backend/app/core/seo_keywords.py`).
 - Privacy note page is available at `/privacy` (also `/privacy-policy`).
@@ -504,7 +506,7 @@ Support contact:
 
 ### 16.1 Context
 
-GraminHub is a server-rendered marketplace where end users discover and book suppliers, suppliers manage offerings, and admins control trust/operations.
+GraminHub is a server-rendered marketplace where buyers discover and book suppliers, suppliers manage offerings, and admins control trust/operations.
 
 ### 16.2 Major Components
 

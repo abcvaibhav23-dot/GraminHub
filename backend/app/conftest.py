@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from typing import Optional
 
 
 TEST_DATABASE_URL = os.getenv("PYTEST_DATABASE_URL", "sqlite+pysqlite:///:memory:")
@@ -67,7 +68,7 @@ def phone_for_identity(*, role: str, email: str) -> str:
     return f"9{ten_digits[1:]}"
 
 
-def otp_login(client: TestClient, *, phone: str, role: str, name: str | None = None) -> str:
+def otp_login(client: TestClient, *, phone: str, role: str, name: Optional[str] = None) -> str:
     otp_req = client.post("/api/auth/otp/request", json={"phone": phone, "role": role, "name": name})
     assert otp_req.status_code == 200, otp_req.text
     otp_code = otp_req.json()["otp"]

@@ -1,0 +1,56 @@
+# GraminHub Coding Handoff
+
+This is the persistent starting point for future coding sessions. It records the latest task status and a repeatable process; it does not replace inspecting the current code, worktree, or runtime configuration.
+
+## Start-of-task process
+
+1. Read this file, the relevant README/docs, and the current task request.
+2. Inspect `git status` and the affected code. Preserve unrelated or pre-existing changes.
+3. Confirm the app mode and actual database target from runtime configuration without exposing credentials. Never assume SQLite or PostgreSQL from documentation alone.
+4. Before writing test data, record the baseline and use unique, clearly marked dummy values. Avoid irreversible changes to existing records.
+5. Exercise the relevant UI and API workflows, run the smallest relevant automated tests, and report gaps separately from verified behavior.
+6. After each implementation step, review changed code for unused, duplicated, or obsolete code introduced by that step. Remove only task-related dead code; preserve unrelated work and re-run the focused checks.
+7. Remove only the records created for that test, verify cleanup, and update the status and process notes below before ending.
+
+Use **Buyer** (Hindi: **खरीदार**) for the marketplace role in visible UI and documentation. Keep `user` only for internal API/database identifiers and compatibility; use **Account** for admin controls covering multiple account types.
+
+## Preferred local runtime
+
+Use the v2 UI at `http://127.0.0.1:8001/` for normal local work. Start it from the repository root with the existing SQLite database:
+
+```bash
+DATABASE_URL=sqlite:////tmp/graminhub.db DB_BOOTSTRAP_MODE=runtime UI_MODE=v2 APP_ENV=development \
+  /tmp/graminhub-py312/bin/python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001
+```
+
+Do not reset the database or switch the normal local workflow to another port/UI mode unless requested.
+
+## Latest task status
+
+**Complete — 2026-12-27:** Finished the buyer-requirement lifecycle UI and verified buyer, supplier, and admin flows.
+
+- Runtime is SQLite at `/tmp/graminhub.db`; testing used Python 3.12.16 from `/tmp/graminhub-py312`. Never use `make db-reset` or reset a persistent database.
+- Preserved baseline and final persistent state: 3 original users, 0 suppliers, 5 default categories, 0 bookings, and 0 requirement leads. All `GH E2E` records from prior and current browser tests were removed.
+- The v2 homepage now supports guest or authenticated buyer requirement submission, optional contact consent, request history, and buyer-owned deletion. Admins can list, approve, reject, and delete requests. Suppliers can load approved requests; phone details remain hidden when the site privacy setting disallows sharing.
+- Fixed supplier profile/service loading to populate edit fields, corrected the empty bookings message, and changed the supplier contact notice to accurately report that contact details are unavailable when hidden by settings.
+- Browser-verified: buyer and guest submissions; buyer history/delete; admin approval, rejection, and deletion; supplier visibility/privacy; supplier profile and service create/edit/delete; empty supplier bookings; repeated Hindi ↔ English toggling on buyer, supplier, and admin views.
+- Automated verification: focused requirements tests passed (3); full backend suite passed (35) on Python 3.12.16. `git diff --check` passed. Browser console showed the existing Tailwind CDN production warning; no relevant JavaScript runtime errors were observed.
+- Remaining boundaries: the project remains FastAPI/Jinja with its existing JavaScript frontend; no framework migration was requested or performed. Legacy and v2 booking workflows remain distinct and were not merged as part of this requirement workflow.
+
+**Complete — 2026-12-27: Buyer terminology consistency.** Standardized buyer-role labels across Hindi and English UI, admin account controls, privacy copy, and the README. Kept the API/database role value `user` unchanged for compatibility.
+
+- Browser-verified Home and Login/Register in both UI modes, Admin account controls in both modes, and the v2 Supplier Dashboard plus authenticated Buyer badge. Labels switched correctly through two full English ↔ Hindi cycles on each tested view.
+- Focused requirements tests passed (3) with Python 3.12.16; `git diff --check` passed. Browser-loaded JavaScript produced no relevant runtime errors; the existing Tailwind CDN production warning remains.
+- Browser checks used two isolated, disposable SQLite databases under `/tmp`; both were removed. The persistent `/tmp/graminhub.db` and its records were not used or changed.
+
+**Complete — 2026-12-27: Restored preferred local server.** Python 3.12.16 v2 app is running at `http://127.0.0.1:8001/` with the existing `/tmp/graminhub.db`. Health and homepage routes returned HTTP 200; no database reset was performed.
+
+**Complete — 2026-12-27: Final pre-commit verification.**
+
+- Full backend suite: 39 passed, 1 skipped on Python 3.12.16. The gated v2 workflow was also exercised separately.
+- Legacy and v2 live API E2E scripts passed (`e2e_ok`, `e2e_v2_ok`) against a disposable SQLite database on port 8001. The isolated database and all generated `/tmp/e2e_*.json` results were removed.
+- The existing `/tmp/graminhub.db` was not used for E2E and was not reset. The normal v2 app was restored on port 8001 and returned HTTP 200 for health and home.
+- Changed the `make e2e` wrapper's demo reset default to off so normal E2E startup does not reset existing data.
+- Tested Alembic against a disposable schema-only legacy SQLite baseline. It stops in revision `0002` because SQLite cannot execute its `ALTER COLUMN ... DROP DEFAULT`; later v2 status migrations also use PostgreSQL enum/SQL syntax. This is a PostgreSQL production migration chain, not a SQLite migration path. The local SQLite runtime remains on `DB_BOOTSTRAP_MODE=runtime`; no production or persistent database was touched.
+
+At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.

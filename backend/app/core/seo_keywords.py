@@ -112,8 +112,6 @@ def build_seo_keywords(limit: int = 260) -> list[str]:
     return keywords[:limit]
 
 
-SEO_KEYWORDS = build_seo_keywords(limit=260)
-
 # Meta keywords must be compact (SEO/HTML practical limits).
 _meta = build_seo_keywords(limit=48)
 SEO_META_KEYWORDS = ", ".join(_meta)

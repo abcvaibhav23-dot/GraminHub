@@ -29,27 +29,27 @@ ALLOWED_PRICE_UNIT_TYPES: set[str] = {
 }
 
 
-def _normalized_unit_type(value: str | None) -> str:
+def _normalized_unit_type(value: Optional[str]) -> str:
     normalized = " ".join((value or "").strip().lower().split())
     normalized = normalized.replace("-", "_")
     return normalized or "per_item"
 
 
-def _validate_unit_type(value: str | None) -> str:
+def _validate_unit_type(value: Optional[str]) -> str:
     normalized = _normalized_unit_type(value)
     if normalized not in ALLOWED_PRICE_UNIT_TYPES:
         raise ValidationError("Invalid price unit type")
     return normalized
 
 
-def _normalized_optional_text(value: str | None) -> str | None:
+def _normalized_optional_text(value: Optional[str]) -> Optional[str]:
     if value is None:
         return None
     normalized = " ".join(value.strip().split())
     return normalized or None
 
 
-def _validate_item_identity(item_name: str | None) -> None:
+def _validate_item_identity(item_name: Optional[str]) -> None:
     if not item_name:
         raise ValidationError("Item name is required")
 
@@ -133,7 +133,7 @@ def create_supplier_profile(db: Session, user: User, payload: SupplierCreate) ->
     return supplier
 
 
-def latest_supplier_profile_for_user(db: Session, user_id: int) -> Supplier | None:
+def latest_supplier_profile_for_user(db: Session, user_id: int) -> Optional[Supplier]:
     return (
         db.query(Supplier)
         .filter(Supplier.user_id == user_id)
@@ -252,6 +252,8 @@ def update_supplier_service(
         category = db.query(Category).filter(Category.id == payload.category_id).first()
         if not category:
             raise NotFoundError("Invalid category")
+        if getattr(category, "is_enabled", True) is False and user.role != "admin":
+            raise ValidationError("Category is coming soon")
         service.category_id = payload.category_id
 
     if payload.item_name is not None:
@@ -323,6 +325,7 @@ def search_suppliers(
             Supplier.blocked.is_(False),
             SupplierService.item_name.isnot(None),
             SupplierService.item_name != "",
+            or_(Category.id.is_(None), Category.is_enabled.is_(True)),
         )
     )
 
