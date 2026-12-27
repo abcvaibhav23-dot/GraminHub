@@ -33,7 +33,7 @@ class Settings:
     ).strip().lower()
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "sqlite:////tmp/graminhub.db",
+        "postgresql+psycopg2://marketplace:marketplace@localhost:5432/marketplace",
     )
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "change-me-in-env")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
@@ -55,7 +55,7 @@ class Settings:
     OTP_HASH_PEPPER: str = os.getenv("OTP_HASH_PEPPER", "").strip()
     CORS_ORIGINS: str = os.getenv(
         "CORS_ORIGINS",
-        "http://localhost:8000,https://graminhub.in,https://www.graminhub.in",
+        "http://localhost:8001,http://127.0.0.1:8001,https://graminhub.in,https://www.graminhub.in",
     )
     RATE_LIMIT_PER_MINUTE: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "120"))
     ADMIN_PHONE_ALLOWLIST: str = os.getenv("ADMIN_PHONE_ALLOWLIST", "9000000001")

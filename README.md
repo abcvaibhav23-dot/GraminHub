@@ -109,7 +109,7 @@ Main variables:
 | `JWT_ALGORITHM` | JWT algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | token expiry | `60` |
 | `OTP_EXPOSE_IN_RESPONSE` | expose demo OTP in API response (`1` dev, `0` prod) | `1` |
-| `CORS_ORIGINS` | allowed origins | `http://localhost:8000,https://graminhub.in,https://www.graminhub.in` |
+| `CORS_ORIGINS` | allowed origins | `http://localhost:8001,http://127.0.0.1:8001,https://graminhub.in,https://www.graminhub.in` |
 | `RATE_LIMIT_PER_MINUTE` | per-IP limit | `120` |
 | `ADMIN_PHONE_ALLOWLIST` | phones allowed for Admin OTP login | `9000000001` |
 | `PUBLIC_SUPPORT_EMAIL` | public support email in UI | `support@example.com` |
@@ -130,8 +130,8 @@ docker compose up --build
 
 Endpoints:
 
-- App: `http://localhost:8000`
-- Health: `http://localhost:8000/health`
+- App: `http://127.0.0.1:8001`
+- Health: `http://127.0.0.1:8001/health`
 - DB: `localhost:5432`
 - pgAdmin: `http://localhost:5050` (optional service)
 
@@ -140,11 +140,11 @@ Endpoints:
 ```bash
 docker compose up -d db pgadmin
 cd backend
-python3 -m venv venv
+python3.12 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8001
 ```
 
 ## 8) Setup And Command Playbook
@@ -154,29 +154,30 @@ uvicorn app.main:app --reload
 ```bash
 cd /path/to/GraminHub
 docker compose up -d db backend
-make demo-ready
-curl -fsS http://localhost:8000/health
+curl -fsS http://127.0.0.1:8001/health
 ```
+
+Do not run `make demo-ready` against an existing database; it truncates application tables. Use it only with a disposable database.
 
 ### Daily startup
 
 ```bash
 cd /path/to/GraminHub
 docker compose up -d db backend
-curl -fsS http://localhost:8000/health
+curl -fsS http://127.0.0.1:8001/health
 ```
 
 ### Quick validation
 
 ```bash
-make e2e
+make sanity
 ```
+
+E2E scripts create records. Run them only against a disposable PostgreSQL database; `make sanity` skips live E2E unless `RUN_E2E=1`.
 
 ### Full pre-merge validation
 
 ```bash
-make demo-ready
-./scripts/e2e.sh
 docker compose exec -T backend sh -lc 'cd /app && PYTHONPATH=/app pytest -q app/tests'
 make sanity
 ```
@@ -197,6 +198,8 @@ Seed command:
 ```bash
 make db-seed-demo
 ```
+
+Only seed or reset a disposable database. Do not add demo accounts to the existing marketplace database.
 
 Demo credentials:
 
@@ -295,12 +298,11 @@ Admin is an **operations** role, not a buyer role.
 ```bash
 cd GraminHub
 docker compose up -d db backend
-make demo-ready
 ```
 
-Then open:
-- `http://localhost:8000/`
-- `http://localhost:8000/login`
+Use existing local accounts, or seed demo data only in a disposable database. Then open:
+- `http://127.0.0.1:8001/`
+- `http://127.0.0.1:8001/login`
 
 Use the demo phone numbers from section **9) Demo Data**.
 
@@ -474,11 +476,11 @@ CORS_ORIGINS=https://graminhub.in,https://www.graminhub.in
 - All routes are rewritten to FastAPI app, so `/`, `/login`, `/admin-dashboard`, APIs, and static assets resolve through the same backend function.
 - Root `requirements.txt` points to `backend/requirements.txt` for Vercel dependency install.
 - Root `pyproject.toml` is included with a valid `[project]` table so Vercel/uv install step does not fail.
-- Python runtime is resolved from `pyproject.toml` (`requires-python = ">=3.11"`).
+- Python runtime is resolved from `pyproject.toml` (`requires-python = ">=3.12"`).
 - `vercel.json` intentionally avoids legacy `builds` and explicit function runtime blocks.
 - SEO support includes `robots.txt`, `sitemap.xml`, Open Graph tags, and a generated keyword corpus (`backend/app/core/seo_keywords.py`).
 - Privacy note page is available at `/privacy` (also `/privacy-policy`).
-- If `DATABASE_URL` is not set, app falls back to sqlite on `/tmp/graminhub.db` (non-persistent, demo-only).
+- PostgreSQL is the sole application database. Configure `DATABASE_URL` for managed PostgreSQL in deployments; local development uses the Docker Compose PostgreSQL service.
 
 Recommended Vercel environment variables:
 
@@ -495,10 +497,10 @@ Support contact:
 
 ## 15) Troubleshooting
 
-- Login returns `401`: demo seed missing, run `make db-seed-demo`
+- Login returns `401`: verify the account/OTP setup; seed demo data only in a disposable database
 - Supplier not visible on home: supplier must be approved and have matching category/service
 - Supplier ID mismatch confusion: use IDs from `Pending Suppliers` output
-- Duplicate/reused supplier ID issue: restart backend and run `make demo-ready` once
+- Duplicate/reused supplier ID issue: use a disposable database before running `make demo-ready`
 - Profile save shows not found: restart backend with latest routes and JS
 - Too many changed files: run `make clean-generated`
 

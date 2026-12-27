@@ -2,6 +2,7 @@
 .PHONY: e2e-v2
 
 MAX_FILES ?= 250
+RUN_E2E ?= 0
 
 # Remove only generated caches/runtime artifacts. Keeps source, venv, and Docker data.
 clean:
@@ -106,10 +107,14 @@ sanity:
 	else \
 		echo "Skipping pytest (no docker backend and backend/venv not found)."; \
 	fi
-	@if curl -fsS http://localhost:8000/health >/dev/null 2>&1; then \
-		echo "Backend health check OK. Running E2E..."; \
-		./scripts/e2e.sh; \
+	@if [ "$(RUN_E2E)" = "1" ]; then \
+		if curl -fsS http://localhost:8001/health >/dev/null 2>&1; then \
+			echo "Backend health check OK. Running E2E against the configured database..."; \
+			./scripts/e2e.sh; \
+		else \
+			echo "Skipping E2E (backend not running on http://localhost:8001)."; \
+		fi; \
 	else \
-		echo "Skipping E2E (backend not running on http://localhost:8000)."; \
+		echo "Skipping E2E by default; set RUN_E2E=1 only when the configured database is disposable."; \
 	fi
 	@$(MAKE) count-files

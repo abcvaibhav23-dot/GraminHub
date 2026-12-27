@@ -16,14 +16,13 @@ Use **Buyer** (Hindi: **खरीदार**) for the marketplace role in visibl
 
 ## Preferred local runtime
 
-Use the v2 UI at `http://127.0.0.1:8001/` for normal local work. Start it from the repository root with the existing SQLite database:
+Use the v2 UI at `http://127.0.0.1:8001/` with the Docker Compose PostgreSQL database. Start the canonical stack from the repository root:
 
 ```bash
-DATABASE_URL=sqlite:////tmp/graminhub.db DB_BOOTSTRAP_MODE=runtime UI_MODE=v2 APP_ENV=development \
-  /tmp/graminhub-py312/bin/python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001
+docker compose up -d --build db backend pgadmin
 ```
 
-Do not reset the database or switch the normal local workflow to another port/UI mode unless requested.
+Do not reset the PostgreSQL database. The previous SQLite database at `/tmp/graminhub.db` is left untouched as an offline legacy copy; do not use it for normal runtime.
 
 ## Latest task status
 
@@ -51,6 +50,16 @@ Do not reset the database or switch the normal local workflow to another port/UI
 - Legacy and v2 live API E2E scripts passed (`e2e_ok`, `e2e_v2_ok`) against a disposable SQLite database on port 8001. The isolated database and all generated `/tmp/e2e_*.json` results were removed.
 - The existing `/tmp/graminhub.db` was not used for E2E and was not reset. The normal v2 app was restored on port 8001 and returned HTTP 200 for health and home.
 - Changed the `make e2e` wrapper's demo reset default to off so normal E2E startup does not reset existing data.
-- Tested Alembic against a disposable schema-only legacy SQLite baseline. It stops in revision `0002` because SQLite cannot execute its `ALTER COLUMN ... DROP DEFAULT`; later v2 status migrations also use PostgreSQL enum/SQL syntax. This is a PostgreSQL production migration chain, not a SQLite migration path. The local SQLite runtime remains on `DB_BOOTSTRAP_MODE=runtime`; no production or persistent database was touched.
+- Historical note: the prior local SQLite runtime could not use Alembic revision `0002` (`ALTER COLUMN ... DROP DEFAULT`), and later v2 status migrations use PostgreSQL-specific syntax. The current canonical runtime is PostgreSQL in Docker; no production migration was applied during the database switch.
+
+**Complete — 2026-12-27: Standardized on Docker PostgreSQL.**
+
+- Confirmed the project defines PostgreSQL 16 and Docker Compose services for `db`, `backend`, and `pgadmin`; Docker Desktop 29.2.0 is running.
+- Confirmed the Docker backend connects successfully to PostgreSQL; baseline counts are 9 users, 4 suppliers, 5 categories, 6 services, 7 bookings, and 0 requirement leads.
+- The old `/tmp/graminhub.db` contains 3 users and 5 categories, with no suppliers, services, bookings, or requirement leads. It has not been modified or merged; preserve it until account-identity conflicts are reviewed.
+- Docker backend now serves on port 8001 using Python 3.12.16 and PostgreSQL 16; homepage, health, login, and categories API return successfully.
+- Full backend suite passed on Python 3.12.16 against a disposable PostgreSQL test database: 39 passed, 1 skipped. That test database was dropped after verification.
+- Existing PostgreSQL row counts were unchanged by the switch. The SQLite copy remains offline and unmodified; its 3 users were not merged because identity conflicts have not been reviewed.
+- Docker Compose configuration, Python version metadata, runbooks, and E2E defaults now use the canonical port/database. `make sanity` skips mutating live E2E unless explicitly opted in.
 
 At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.

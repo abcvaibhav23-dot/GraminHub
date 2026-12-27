@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_URL="${BASE_URL:-http://localhost:8000}"
+BASE_URL="${BASE_URL:-http://localhost:8001}"
 E2E_SERVICES="${E2E_SERVICES:-db backend pgadmin}"
 E2E_WAIT_SECONDS="${E2E_WAIT_SECONDS:-120}"
 E2E_DEMO_READY="${E2E_DEMO_READY:-0}"

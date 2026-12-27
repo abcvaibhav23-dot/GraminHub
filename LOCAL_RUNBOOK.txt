@@ -17,20 +17,21 @@ Use this section as the strict sequence for review, fix, and release.
 
 2) START LOCAL STACK
    - docker compose up -d --build db backend pgadmin
-   - curl -fsS http://localhost:8000/health
+   - curl -fsS http://127.0.0.1:8001/health
    PASS if health returns JSON with status=ok.
 
-3) RESET + SEED DEMO DATA
-   - make demo-ready
-   PASS if demo users/suppliers are recreated.
+3) DATABASE SAFETY
+   - Use the existing PostgreSQL database without resetting or seeding it.
+   - Run E2E only against a disposable database.
 
 4) BACKEND QUALITY GATE
    - make sanity
    PASS if compile + pytest pass.
-   Note: E2E runs only when backend is reachable.
+   Note: E2E is skipped by default because it writes to the connected database.
 
 5) E2E FLOW CHECK (critical user journeys)
-   - make e2e
+   - Run against a disposable PostgreSQL database only.
+   - RUN_E2E=1 make sanity
    PASS if guest, user, supplier, admin flows pass.
    If fail: fix and rerun until PASS.
 
@@ -88,20 +89,19 @@ QUICK START (DOCKER, RECOMMENDED)
 
 cd GraminHub
 docker compose up -d --build db backend pgadmin
-make demo-ready
-curl -fsS http://localhost:8000/health
+curl -fsS http://127.0.0.1:8001/health
 make sanity
 
 Notes:
-- make demo-ready RESETS/TRUNCATES local DB tables and re-seeds demo data.
-- make sanity runs: compile + pytest + healthcheck + E2E (if backend reachable).
+- Do not run make demo-ready against the persistent PostgreSQL database; it resets/truncates application tables.
+- make sanity runs: compile + pytest + healthcheck. E2E is opt-in and should use a disposable database.
 
 =====================================================================
 LOCAL URLS / "DOMAIN"
 =====================================================================
 
-App/UI:   http://localhost:8000/
-Health:  http://localhost:8000/health
+App/UI:   http://127.0.0.1:8001/
+Health:  http://127.0.0.1:8001/health
 pgAdmin: http://localhost:5050/browser/
 Postgres: localhost:5432
 
@@ -111,7 +111,7 @@ DEMO ACCOUNTS (GRAMINHUB APP)
 
 Login method: phone + OTP (NOT username/password).
 
-After running: make demo-ready
+Demo accounts are available only after seeding a disposable database with make demo-ready.
 - Admin phone:    9000000001  (allowlisted via ADMIN_PHONE_ALLOWLIST)
 - User phone:     9000000002
 - Supplier phone: 9000000003
@@ -151,7 +151,7 @@ ENVIRONMENT (KEY VALUES)
 Docker Compose sets these for backend (defaults):
 - UI_MODE=v2
 - APP_ENV=development
-- DB_BOOTSTRAP_MODE=migrations
+- DB_BOOTSTRAP_MODE=runtime
 - DATABASE_URL=postgresql+psycopg2://marketplace:marketplace@db:5432/marketplace
 - JWT_SECRET_KEY=change-me
 - ADMIN_PHONE_ALLOWLIST=9000000001
@@ -199,7 +199,7 @@ FULL SANITY CHECKLIST
    docker compose up -d --build db backend pgadmin
 
 2) Reset + seed demo DB:
-   make demo-ready
+   make demo-ready (only against a disposable database)
 
 3) Validate:
    make sanity
@@ -212,7 +212,7 @@ PYTHON / VENV DETAILS
 =====================================================================
 
 Recommended Python for this repo:
-- Python >= 3.11 (see pyproject.toml: requires-python)
+- Python >= 3.12 (see pyproject.toml: requires-python)
 
 Local virtualenv (non-Docker) suggestion:
 - Create venv:   python3 -m venv backend/venv
@@ -222,7 +222,7 @@ Local virtualenv (non-Docker) suggestion:
 
 Notes:
 - backend/venv is git-ignored (do not commit).
-- Docker backend uses python:3.11-slim (see backend/Dockerfile).
+- Docker backend uses python:3.12-slim (see backend/Dockerfile).
 
 =====================================================================
 HOSTING / DEPLOYMENT (PRODUCTION)
