@@ -23,6 +23,17 @@ DEFAULT_DATABASE_URL = (
 )
 
 
+def _get_database_url() -> str:
+    database_url = (
+        os.getenv("DATABASE_URL", "").strip()
+        or os.getenv("POSTGRES_URL", "").strip()
+        or DEFAULT_DATABASE_URL
+    )
+    if database_url.startswith("postgres://"):
+        return "postgresql://" + database_url.removeprefix("postgres://")
+    return database_url
+
+
 class Settings:
     APP_NAME: str = os.getenv("APP_NAME", "GraminHub")
     APP_ENV: str = os.getenv("APP_ENV", "development")
@@ -40,10 +51,7 @@ class Settings:
         "DB_BOOTSTRAP_MODE",
         "migrations" if os.getenv("APP_ENV", "development").lower() == "production" else "runtime",
     ).strip().lower()
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL",
-        DEFAULT_DATABASE_URL,
-    )
+    DATABASE_URL: str = _get_database_url()
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "change-me-in-env")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
@@ -105,7 +113,7 @@ if settings.DB_BOOTSTRAP_MODE not in {"runtime", "migrations"}:
     raise RuntimeError("DB_BOOTSTRAP_MODE must be 'runtime' or 'migrations'")
 if not settings.DATABASE_URL.strip():
     error = (
-        "DATABASE_URL must be configured for Vercel deployments"
+        "DATABASE_URL or POSTGRES_URL must be configured for Vercel deployments"
         if IS_VERCEL_DEPLOYMENT
         else "DATABASE_URL must be configured"
     )

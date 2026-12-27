@@ -64,8 +64,8 @@ Do not reset the PostgreSQL database. The previous SQLite database at `/tmp/gram
 
 **Pending external configuration — 2026-12-27: Vercel database URL.**
 
-- Deployment logs showed the function connecting to `localhost:5432`; the deployment was not receiving a usable managed `DATABASE_URL`.
-- Vercel deployments now fail with an explicit configuration error instead of attempting a local database fallback. Set the managed URL in the deployment's Vercel environment scope (Preview or Production) and redeploy; the secret value is not stored in this repository. Deployment success is not yet verified.
-- Full backend suite passed on Python 3.12.16: 41 passed, 1 skipped. Live E2E remains opt-in to protect the persistent database.
+- Deployment logs showed the function connecting to `localhost:5432`; the deployment was not receiving a usable managed database URL.
+- Vercel deployments fail explicitly rather than attempting a local database fallback. The backend accepts either `DATABASE_URL` or Vercel Postgres's `POSTGRES_URL`, normalizing the latter's `postgres://` scheme. Ensure one is configured in the deployment's Vercel environment scope (Preview or Production) and redeploy; the secret value is not stored here. Deployment success is not yet verified.
+- Full backend suite passed on Python 3.12.16: 42 passed, 1 skipped. Live E2E remains opt-in to protect the persistent database.
 
 At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.

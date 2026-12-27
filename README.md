@@ -481,7 +481,7 @@ CORS_ORIGINS=https://graminhub.in,https://www.graminhub.in
 - SEO support includes `robots.txt`, `sitemap.xml`, Open Graph tags, and a generated keyword corpus (`backend/app/core/seo_keywords.py`).
 - Privacy note page is available at `/privacy` (also `/privacy-policy`).
 - PostgreSQL is the sole application database. Configure `DATABASE_URL` for managed PostgreSQL in deployments; local development uses the Docker Compose PostgreSQL service.
-- Set `DATABASE_URL` in every Vercel environment that should deploy (Preview and/or Production). Vercel deployments do not fall back to local PostgreSQL.
+- Set `DATABASE_URL` in every Vercel environment that should deploy (Preview and/or Production). Vercel Postgres integrations may expose `POSTGRES_URL` instead; the backend accepts that variable too. Vercel deployments do not fall back to local PostgreSQL.
 
 Recommended Vercel environment variables:
 
