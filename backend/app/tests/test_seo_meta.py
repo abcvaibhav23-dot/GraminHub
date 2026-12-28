@@ -25,3 +25,12 @@ def test_sitemap_uses_forwarded_host(client):
     assert response.status_code == 200
     assert "<loc>https://www.graminhub.in/</loc>" in response.text
     assert "<loc>https://www.graminhub.in/login</loc>" in response.text
+
+
+def test_header_categories_link_targets_category_section(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert 'href="/#categories" data-ui-i18n="nav_categories" class="gh-nav-link hidden' in response.text
+    assert 'id="categories"' in response.text
+    assert 'href="/?q=cement"' not in response.text
