@@ -61,11 +61,15 @@ class Settings:
     OTP_RESEND_INTERVAL_SECONDS: int = int(os.getenv("OTP_RESEND_INTERVAL_SECONDS", "30"))
     OTP_EXPOSE_IN_RESPONSE: bool = os.getenv(
         "OTP_EXPOSE_IN_RESPONSE",
-        "0" if os.getenv("APP_ENV", "development").lower() == "production" else "1",
+        "0"
+        if IS_VERCEL_DEPLOYMENT or os.getenv("APP_ENV", "development").lower() == "production"
+        else "1",
     ) == "1"
     OTP_DELIVERY_MODE: str = os.getenv(
         "OTP_DELIVERY_MODE",
-        "console" if os.getenv("APP_ENV", "development").lower() != "production" else "webhook",
+        "webhook"
+        if IS_VERCEL_DEPLOYMENT or os.getenv("APP_ENV", "development").lower() == "production"
+        else "console",
     ).strip().lower()
     OTP_WEBHOOK_URL: str = os.getenv("OTP_WEBHOOK_URL", "").strip()
     OTP_WEBHOOK_TOKEN: str = os.getenv("OTP_WEBHOOK_TOKEN", "").strip()
@@ -75,7 +79,10 @@ class Settings:
         "http://localhost:8001,http://127.0.0.1:8001,https://graminhub.in,https://www.graminhub.in",
     )
     RATE_LIMIT_PER_MINUTE: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "120"))
-    ADMIN_PHONE_ALLOWLIST: str = os.getenv("ADMIN_PHONE_ALLOWLIST", "9000000001")
+    ADMIN_PHONE_ALLOWLIST: str = os.getenv(
+        "ADMIN_PHONE_ALLOWLIST",
+        "" if IS_VERCEL_DEPLOYMENT else "9000000001",
+    )
 
     PUBLIC_SUPPORT_EMAIL: str = os.getenv("PUBLIC_SUPPORT_EMAIL", "support@graminhub.in").strip()
     PUBLIC_SUPPORT_PHONE: str = os.getenv("PUBLIC_SUPPORT_PHONE", "+91-6362272078").strip()
@@ -118,6 +125,13 @@ if not settings.DATABASE_URL.strip():
         else "DATABASE_URL must be configured"
     )
     raise RuntimeError(error)
+
+if IS_VERCEL_DEPLOYMENT and settings.JWT_SECRET_KEY in {
+    "change-me-in-env",
+    "replace-with-long-random-secret",
+    "",
+}:
+    raise RuntimeError("JWT_SECRET_KEY must be configured for Vercel deployments")
 
 if settings.OTP_CODE_LENGTH < 4 or settings.OTP_CODE_LENGTH > 8:
     raise RuntimeError("OTP_CODE_LENGTH must be between 4 and 8")

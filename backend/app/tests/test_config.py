@@ -9,7 +9,14 @@ import pytest
 def _import_settings(env_overrides, statement="from app.core.config import settings"):
     backend_dir = Path(__file__).resolve().parents[2]
     env = os.environ.copy()
-    for key in ("VERCEL", "VERCEL_ENV", "DATABASE_URL", "POSTGRES_URL"):
+    for key in (
+        "VERCEL",
+        "VERCEL_ENV",
+        "DATABASE_URL",
+        "POSTGRES_URL",
+        "ADMIN_PHONE_ALLOWLIST",
+        "JWT_SECRET_KEY",
+    ):
         env.pop(key, None)
     env.update(
         {
@@ -42,9 +49,38 @@ def test_vercel_uses_postgres_url_and_normalizes_legacy_scheme():
             "VERCEL": "1",
             "DATABASE_URL": "",
             "POSTGRES_URL": "postgres://user:pass@db.example.com/graminhub",
+            "JWT_SECRET_KEY": "test-secret",
         },
         "from app.core.config import settings; print(settings.DATABASE_URL)",
     )
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "postgresql://user:pass@db.example.com/graminhub"
+
+
+def test_vercel_uses_secure_auth_defaults():
+    result = _import_settings(
+        {
+            "VERCEL": "1",
+            "DATABASE_URL": "postgresql://user:pass@db.example.com/graminhub",
+            "JWT_SECRET_KEY": "test-secret",
+        },
+        "from app.core.config import settings; "
+        "print(settings.OTP_EXPOSE_IN_RESPONSE, settings.OTP_DELIVERY_MODE, "
+        "repr(settings.ADMIN_PHONE_ALLOWLIST))",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "False webhook ''"
+
+
+def test_vercel_requires_jwt_secret():
+    result = _import_settings(
+        {
+            "VERCEL": "1",
+            "DATABASE_URL": "postgresql://user:pass@db.example.com/graminhub",
+        }
+    )
+
+    assert result.returncode != 0
+    assert "JWT_SECRET_KEY must be configured for Vercel deployments" in result.stderr

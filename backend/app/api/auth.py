@@ -5,7 +5,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.core.config import get_db, settings
+from app.core.config import IS_VERCEL_DEPLOYMENT, get_db, settings
 from app.core.security import create_access_token
 from app.core.exceptions import ServiceError
 from app.schemas.user_schema import (
@@ -114,7 +114,7 @@ def request_phone_otp_endpoint(
         "phone": normalized_phone,
     }
     # Only expose OTP in non-production/demo environments.
-    if settings.OTP_EXPOSE_IN_RESPONSE:
+    if settings.OTP_EXPOSE_IN_RESPONSE and not IS_VERCEL_DEPLOYMENT:
         response["otp"] = otp_code
     return response
 

@@ -5,7 +5,7 @@ import logging
 
 import httpx
 
-from app.core.config import settings
+from app.core.config import IS_VERCEL_DEPLOYMENT, settings
 from app.core.exceptions import ValidationError
 
 
@@ -15,6 +15,8 @@ logger = logging.getLogger(__name__)
 def send_otp(*, phone: str, role: str, otp_code: str) -> None:
     mode = settings.OTP_DELIVERY_MODE
     if mode == "console":
+        if IS_VERCEL_DEPLOYMENT:
+            raise ValidationError("Console OTP delivery is not allowed in Vercel deployments")
         logger.info("OTP delivery console mode role=%s phone=%s otp=%s", role, phone, otp_code)
         return
 

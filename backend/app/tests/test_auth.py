@@ -1,5 +1,10 @@
+import pytest
+
+from app.api import auth
 from conftest import otp_login, register_and_login
 from app.core.config import settings
+from app.core.exceptions import ValidationError
+from app.services import otp_delivery_service
 
 
 def test_user_registration_and_login(client):
@@ -168,3 +173,27 @@ def test_admin_otp_login_allowlist_and_role(client):
         json={"phone": "9000000999", "role": "admin", "name": "Blocked Admin"},
     )
     assert blocked_admin.status_code == 403
+
+
+def test_vercel_admin_otp_response_never_exposes_code(client, monkeypatch):
+    monkeypatch.setattr(auth, "IS_VERCEL_DEPLOYMENT", True)
+    monkeypatch.setattr(settings, "OTP_EXPOSE_IN_RESPONSE", True)
+    monkeypatch.setattr(auth, "send_otp", lambda **kwargs: None)
+
+    response = client.post(
+        "/api/auth/otp/request",
+        json={"phone": "9000000101", "role": "user", "name": "Test User"},
+    )
+
+    assert response.status_code == 200
+    assert "otp" not in response.json()
+
+
+def test_vercel_console_otp_delivery_is_rejected_without_logging_code(monkeypatch, caplog):
+    monkeypatch.setattr(otp_delivery_service, "IS_VERCEL_DEPLOYMENT", True)
+    monkeypatch.setattr(settings, "OTP_DELIVERY_MODE", "console")
+
+    with pytest.raises(ValidationError, match="not allowed in Vercel deployments"):
+        otp_delivery_service.send_otp(phone="9000000101", role="user", otp_code="123456")
+
+    assert "123456" not in caplog.text
