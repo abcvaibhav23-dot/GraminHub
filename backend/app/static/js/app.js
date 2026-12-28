@@ -2410,7 +2410,7 @@ async function saveMyProfile() {
 
   if (name) payload.name = name;
   if (email) payload.email = email;
-  if (phone) payload.phone = phone;
+  if (phoneInput) payload.phone = phone;
   if (password.trim()) payload.password = password;
 
   if (Object.keys(payload).length === 0) {
@@ -4344,13 +4344,13 @@ async function updateSupplierServiceById() {
     payload.price = price;
   }
   if (itemName) payload.item_name = itemName;
-  if (itemDetails) payload.item_details = itemDetails;
-  if (itemVariant) payload.item_variant = itemVariant;
+  payload.item_details = itemDetails;
+  payload.item_variant = itemVariant;
   if (priceUnitType) payload.price_unit_type = priceUnitType;
   if (availability) payload.availability = availability;
-  if (photo1) payload.photo_url_1 = photo1;
-  if (photo2) payload.photo_url_2 = photo2;
-  if (photo3) payload.photo_url_3 = photo3;
+  payload.photo_url_1 = photo1;
+  payload.photo_url_2 = photo2;
+  payload.photo_url_3 = photo3;
 
   if (Object.keys(payload).length === 0) {
     setLocalizedText("supplierManageOutput", "error_supplier_service_update_fields_required");

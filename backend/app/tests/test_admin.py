@@ -438,3 +438,48 @@ def test_deleting_buyer_and_supplier_cleans_up_related_db_records(client):
     assert all(s["id"] != sup_id for s in client.get("/api/admin/suppliers", headers=admin_headers).json())
     assert all(s["id"] != sup_id for s in client.get("/api/suppliers/search").json())
     assert client.delete(f"/api/admin/services/{svc_id}", headers=admin_headers).status_code == 404
+
+
+def test_clearing_optional_fields_persists_null_in_db(client):
+    buyer1 = register_and_login(
+        client, name="Clear One", email="clear-one@example.com", password="secret123", role="user"
+    )
+    buyer2 = register_and_login(
+        client, name="Clear Two", email="clear-two@example.com", password="secret123", role="user"
+    )
+    h1 = {"Authorization": f"Bearer {buyer1}"}
+    h2 = {"Authorization": f"Bearer {buyer2}"}
+
+    # Both buyers can clear their phone without triggering duplicate "" conflicts.
+    assert client.put("/api/users/me", json={"phone": ""}, headers=h1).json()["phone"] is None
+    assert client.put("/api/users/me", json={"phone": ""}, headers=h2).json()["phone"] is None
+    assert client.put("/api/users/me", json={"phone": "123"}, headers=h1).status_code == 400
+
+    # Supplier can clear optional item_details / photo_url_1.
+    sup = register_and_login(
+        client, name="Clear Supplier", email="clear-sup@example.com", password="secret123", role="supplier"
+    )
+    sh = {"Authorization": f"Bearer {sup}"}
+    assert client.post(
+        "/api/suppliers/profile",
+        json={"business_name": "Clear Biz", "phone": "9777770101", "address": "Clear Lane"},
+        headers=sh,
+    ).status_code == 200
+    svc_id = client.post(
+        "/api/suppliers/services",
+        json={
+            "category_id": 1,
+            "item_name": "Cement",
+            "item_details": "50kg bag",
+            "photo_url_1": "https://example.com/cement.jpg",
+        },
+        headers=sh,
+    ).json()["id"]
+    updated = client.put(
+        f"/api/suppliers/services/{svc_id}",
+        json={"item_details": "", "photo_url_1": ""},
+        headers=sh,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["item_details"] is None
+    assert updated.json()["photo_url_1"] is None

@@ -12,9 +12,13 @@ from sqlalchemy.orm import Session
 from app.core.config import get_db
 from app.core.exceptions import ConflictError
 from app.core.security import require_roles
+from datetime import datetime
+
 from app.models.booking import Booking
 from app.models.call_log import CallLog
 from app.models.category import Category
+from app.models.email_otp_challenge import EmailOtpChallenge
+from app.models.otp_challenge import OtpChallenge
 from app.models.requirement import RequirementLead
 from app.models.review import Review
 from app.models.supplier import Supplier
@@ -223,10 +227,16 @@ def update_managed_user_endpoint(
         existing = db.query(User).filter(User.email == clean_email, User.id != user.id).first()
         if existing:
             raise ConflictError("Email already exists")
+        if clean_email != user.email:
+            db.query(EmailOtpChallenge).filter(
+                EmailOtpChallenge.email == user.email,
+                EmailOtpChallenge.consumed_at.is_(None),
+            ).update({EmailOtpChallenge.consumed_at: datetime.utcnow()}, synchronize_session=False)
         user.email = clean_email
 
     if payload.phone is not None:
         raw_phone = payload.phone.strip()
+        old_phone = user.phone
         if not raw_phone:
             user.phone = None
         else:
@@ -237,6 +247,11 @@ def update_managed_user_endpoint(
             if existing_phone:
                 raise ConflictError("Phone already exists")
             user.phone = clean_phone
+        if old_phone and old_phone != user.phone:
+            db.query(OtpChallenge).filter(
+                OtpChallenge.phone == old_phone,
+                OtpChallenge.consumed_at.is_(None),
+            ).update({OtpChallenge.consumed_at: datetime.utcnow()}, synchronize_session=False)
 
     if payload.role is not None:
         safe_role = payload.role.strip().lower()
@@ -453,6 +468,13 @@ def delete_user(
     db.query(RequirementLead).filter(RequirementLead.user_id == user.id).update(
         {RequirementLead.user_id: None}, synchronize_session=False
     )
+    db.query(EmailOtpChallenge).filter(EmailOtpChallenge.email == user.email).delete(
+        synchronize_session=False
+    )
+    if user.phone:
+        db.query(OtpChallenge).filter(OtpChallenge.phone == user.phone).delete(
+            synchronize_session=False
+        )
     for supplier in suppliers:
         db.delete(supplier)
 

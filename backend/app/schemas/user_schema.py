@@ -29,7 +29,7 @@ class UserOut(BaseModel):
 class UserUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=2, max_length=120)
     email: Optional[str] = None
-    phone: Optional[str] = Field(default=None, min_length=7, max_length=30)
+    phone: Optional[str] = Field(default=None, max_length=30)
     password: Optional[str] = Field(default=None, min_length=6, max_length=128)
 
 

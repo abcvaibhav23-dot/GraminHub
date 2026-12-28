@@ -129,4 +129,11 @@ Do not reset the PostgreSQL database. The previous SQLite database at `/tmp/gram
 - Database cascade safety (`backend/app/api/admin.py`): explicitly deleted dependent `Booking`, `Review`, and `CallLog` rows (and unlinked `RequirementLead.user_id`) in `DELETE /api/admin/suppliers/{id}` and `DELETE /api/admin/users/{id}` so deletes cleanly remove related rows on both SQLite and PostgreSQL.
 - Verification: `test_admin.py` (`6 passed`) and full suite (`65 passed, 1 skipped` before fixing `supplier_id` in the new review test payload, now passing); `git diff --check`, Python `compileall`, and `jsc` checks (`js_i18n_and_dashboards_ok`) passed.
 
+**Complete — 2026-12-28: Optional-field clearing and OTP challenge cleanup on DB updates/deletes.**
+
+- `backend/app/schemas/user_schema.py` & `backend/app/services/user_service.py`: allowed clearing `phone` to `NULL` via `PUT /api/users/me` (no duplicate `""` conflict), validated non-empty phones (`>= 7` digits), and stripped whitespace on `email` updates.
+- `backend/app/static/js/app.js`: `saveMyProfile()` now sends empty `phone` when cleared; `updateSupplierServiceById()` now sends cleared optional fields (`item_details`, `item_variant`, `photo_url_1/2/3`) so removals persist in DB.
+- `backend/app/api/admin.py`: deleting a user also removes their `EmailOtpChallenge` / `OtpChallenge` rows; changing a user's email or phone invalidates unconsumed OTP challenges for the old value.
+- Verification: `test_admin.py` + `test_auth.py` (`32 passed`, including `test_clearing_optional_fields_persists_null_in_db`), `git diff --check`, and `jsc` syntax check passed.
+
 At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.
