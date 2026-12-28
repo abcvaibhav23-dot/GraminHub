@@ -10,6 +10,11 @@ let activeSupplierProfileId = null;
 let lastRenderedBuyerRequirements = null;
 let lastRenderedAdminRequirements = null;
 let lastRenderedSupplierLeads = null;
+let lastRenderedAdminUsers = null;
+let lastRenderedAdminSuppliers = null;
+let lastRenderedAdminBookings = null;
+let currentOtpStep = 1;
+let otpCodeIssued = false;
 const localizedOutputMessages = new Map();
 let siteSettings = {
   show_supplier_phone: true,
@@ -121,7 +126,7 @@ const uiText = {
     error_supplier_service_update_fields_required:
       "सेवा अपडेट के लिए कम से कम एक फ़ील्ड दें (item/category/price/availability/photo)।",
     error_item_name_or_details_required: "कृपया item name भरें।",
-    error_managed_user_required: "खाते का नाम और फोन नंबर दर्ज करें।",
+    error_managed_user_required: "खाते का नाम और ईमेल या फोन नंबर दर्ज करें।",
     error_managed_supplier_required: "सप्लायर बनाने के लिए सभी जानकारी भरें।",
     supplier_item_saved: "आइटम सेव हो गया। नया आइटम ID: {serviceId}",
     supplier_item_deleted: "आइटम ID {serviceId} हटा दिया गया।",
@@ -691,6 +696,8 @@ const uiText = {
     admin_settings_save_btn: "सेटिंग सेव करें",
     admin_settings_loaded: "सेटिंग लोड हो गई।",
     admin_settings_saved: "सेटिंग सेव हो गई।",
+    admin_data_tab_accounts: "खाते (खरीदार/सप्लायर)",
+    admin_data_tab_suppliers: "सभी सप्लायर",
     admin_data_tab_pending: "लंबित सप्लायर",
     admin_data_tab_bookings: "सभी बुकिंग",
     admin_data_tab_requirements: "खरीदार अनुरोध",
@@ -705,24 +712,42 @@ const uiText = {
     admin_requirement_status_saved: "अनुरोध {leadId} की स्थिति {status} कर दी गई।",
     admin_requirement_delete_confirm: "क्या आप इस खरीदार अनुरोध को स्थायी रूप से हटाना चाहते हैं?",
     admin_manage_users_title: "अकाउंट प्रबंधन",
-    admin_manage_users_desc: "खरीदार या सप्लायर खाते बनाएं और खातों को ब्लॉक या अनब्लॉक करें।",
+    admin_manage_users_desc: "सभी खरीदार और सप्लायर खाते देखें, जोड़ें, एडिट करें, ब्लॉक करें या हटाएं।",
+    admin_add_user_form_title: "नया खाता जोड़ें",
+    admin_edit_user_form_title: "खाता #{id} एडिट करें",
     admin_managed_user_name_placeholder: "नाम",
-    admin_managed_user_phone_placeholder: "फोन नंबर",
+    admin_managed_user_email_placeholder: "ईमेल (वैकल्पिक)",
+    admin_managed_user_phone_placeholder: "फोन नंबर (वैकल्पिक)",
     admin_managed_role_user: "खरीदार",
-    admin_managed_role_supplier: "Supplier / विक्रेता",
-    admin_create_update_user_btn: "अकाउंट बनाएं या अपडेट करें",
+    admin_managed_role_supplier: "सप्लायर",
+    admin_create_update_user_btn: "खाता सेव करें",
     admin_load_users_btn: "सभी अकाउंट लोड करें",
+    admin_user_filter_placeholder: "नाम, ईमेल, फोन या भूमिका से खोजें",
+    admin_cancel_edit_btn: "रद्द करें",
+    admin_edit_btn: "एडिट",
+    admin_delete_btn: "हटाएं",
+    admin_status_active: "सक्रिय",
+    admin_status_blocked: "ब्लॉक",
+    admin_status_approved: "स्वीकृत",
+    admin_status_pending: "लंबित",
+    admin_user_saved: "खाता #{id} सेव किया गया।",
+    admin_supplier_saved: "सप्लायर #{id} सेव किया गया।",
+    admin_load_suppliers_btn: "सभी सप्लायर लोड करें",
+    admin_no_suppliers_found: "कोई सप्लायर नहीं मिला।",
+    admin_add_supplier_form_title: "नया सप्लायर जोड़ें",
+    admin_edit_supplier_form_title: "सप्लायर #{id} एडिट करें",
+    admin_supplier_owner_email_placeholder: "ओनर का ईमेल (वैकल्पिक)",
     admin_block_user_id_placeholder: "अकाउंट ID",
     admin_block_user_btn: "अकाउंट ब्लॉक करें",
     admin_unblock_user_btn: "अकाउंट अनब्लॉक करें",
-    admin_add_supplier_title: "सप्लायर जोड़ें",
-    admin_add_supplier_desc: "ओनर और व्यवसाय की जानकारी देकर सप्लायर को मंज़ूरी सहित जोड़ें।",
+    admin_add_supplier_title: "सप्लायर",
+    admin_add_supplier_desc: "सभी सप्लायर देखें, जोड़ें, एडिट करें, स्वीकृत करें या ब्लॉक/हटाएं।",
     admin_supplier_owner_name_placeholder: "ओनर का नाम",
-    admin_supplier_owner_phone_placeholder: "ओनर का फोन",
+    admin_supplier_owner_phone_placeholder: "ओनर का फोन (वैकल्पिक)",
     admin_supplier_business_placeholder: "व्यवसाय का नाम",
     admin_supplier_phone_placeholder: "सप्लायर का संपर्क फोन",
     admin_supplier_address_placeholder: "सप्लायर का पता",
-    admin_create_approved_supplier_btn: "मंज़ूर सप्लायर बनाएं",
+    admin_create_approved_supplier_btn: "सप्लायर सेव करें",
     admin_delete_item_title: "सप्लायर की लिस्टिंग हटाएं",
     admin_delete_item_desc: "किसी सप्लायर की लिस्टिंग हटाने के लिए सेवा ID दर्ज करें।",
     admin_item_id_placeholder: "आइटम / सेवा ID",
@@ -778,7 +803,7 @@ const uiText = {
     error_supplier_service_update_fields_required:
       "Provide at least one field (item/category/price/availability/photo).",
     error_item_name_or_details_required: "Item name is required.",
-    error_managed_user_required: "Enter the account name and phone number.",
+    error_managed_user_required: "Enter the account name and either an email or phone number.",
     error_managed_supplier_required: "Fill in all supplier details.",
     supplier_item_saved: "Item saved. New item ID: {serviceId}",
     supplier_item_deleted: "Item ID {serviceId} was deleted.",
@@ -1348,6 +1373,8 @@ const uiText = {
     admin_settings_save_btn: "Save settings",
     admin_settings_loaded: "Settings loaded.",
     admin_settings_saved: "Settings saved.",
+    admin_data_tab_accounts: "Accounts (Buyers/Suppliers)",
+    admin_data_tab_suppliers: "All Suppliers",
     admin_data_tab_pending: "Pending Suppliers",
     admin_data_tab_bookings: "All Bookings",
     admin_data_tab_requirements: "Buyer Requests",
@@ -1362,24 +1389,42 @@ const uiText = {
     admin_requirement_status_saved: "Request {leadId} status changed to {status}.",
     admin_requirement_delete_confirm: "Permanently delete this buyer request?",
     admin_manage_users_title: "Manage Accounts",
-    admin_manage_users_desc: "Create Buyer or Supplier accounts and block or unblock accounts.",
+    admin_manage_users_desc: "View, add, edit, block, or delete all Buyer and Supplier accounts.",
+    admin_add_user_form_title: "Add New Account",
+    admin_edit_user_form_title: "Edit Account #{id}",
     admin_managed_user_name_placeholder: "Name",
-    admin_managed_user_phone_placeholder: "Phone number",
+    admin_managed_user_email_placeholder: "Email (optional)",
+    admin_managed_user_phone_placeholder: "Phone (optional)",
     admin_managed_role_user: "Buyer",
     admin_managed_role_supplier: "Supplier owner",
-    admin_create_update_user_btn: "Create or Update Account",
+    admin_create_update_user_btn: "Save Account",
     admin_load_users_btn: "Load All Accounts",
+    admin_user_filter_placeholder: "Filter by name, email, phone, or role",
+    admin_cancel_edit_btn: "Cancel",
+    admin_edit_btn: "Edit",
+    admin_delete_btn: "Delete",
+    admin_status_active: "Active",
+    admin_status_blocked: "Blocked",
+    admin_status_approved: "Approved",
+    admin_status_pending: "Pending",
+    admin_user_saved: "Account #{id} saved.",
+    admin_supplier_saved: "Supplier #{id} saved.",
+    admin_load_suppliers_btn: "Load All Suppliers",
+    admin_no_suppliers_found: "No suppliers found.",
+    admin_add_supplier_form_title: "Add New Supplier",
+    admin_edit_supplier_form_title: "Edit Supplier #{id}",
+    admin_supplier_owner_email_placeholder: "Owner email (optional)",
     admin_block_user_id_placeholder: "Account ID",
     admin_block_user_btn: "Block Account",
     admin_unblock_user_btn: "Unblock Account",
-    admin_add_supplier_title: "Add Supplier",
-    admin_add_supplier_desc: "Add an approved supplier using owner and business details.",
+    admin_add_supplier_title: "Suppliers",
+    admin_add_supplier_desc: "View, add, edit, approve, block, or delete all suppliers.",
     admin_supplier_owner_name_placeholder: "Owner name",
-    admin_supplier_owner_phone_placeholder: "Owner phone",
+    admin_supplier_owner_phone_placeholder: "Owner phone (optional)",
     admin_supplier_business_placeholder: "Business name",
     admin_supplier_phone_placeholder: "Supplier contact phone",
     admin_supplier_address_placeholder: "Supplier address",
-    admin_create_approved_supplier_btn: "Create Approved Supplier",
+    admin_create_approved_supplier_btn: "Save Supplier",
     admin_delete_item_title: "Delete Supplier Listing",
     admin_delete_item_desc: "Enter a service ID to delete a supplier listing.",
     admin_item_id_placeholder: "Item / Service ID",
@@ -1615,6 +1660,9 @@ function applyLanguage(mode) {
   }
   renderLocalizedCategoryControls();
   renderBuyerRequirementList();
+  renderAdminUsersList();
+  renderAdminSuppliersList();
+  renderAdminBookingsList();
   refreshOtpLoginBadges();
   renderAdminRequirementQueue();
   renderSupplierRequirementLeads();
@@ -1633,38 +1681,73 @@ function initLanguageToggle() {
   englishBtn.addEventListener("click", () => applyLanguage("english"));
 }
 
+function clearElementOutput(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  localizedOutputMessages.delete(id);
+  el.textContent = "";
+  el.classList.add("hidden");
+}
+
 function initTabs() {
   document.querySelectorAll("[data-tab-group]").forEach((groupEl) => {
     const groupName = groupEl.getAttribute("data-tab-group");
     if (!groupName) return;
 
+    const tabList = groupEl.querySelector(".gh-tab-list");
+    if (tabList) tabList.setAttribute("role", "tablist");
+
     const buttons = Array.from(groupEl.querySelectorAll(`[data-tab-button="${groupName}"]`));
     const panels = Array.from(groupEl.querySelectorAll(`[data-tab-panel="${groupName}"]`));
     if (!buttons.length || !panels.length) return;
 
-    const activateTab = (targetId) => {
+    const activateTab = (targetId, { userInitiated = false } = {}) => {
       buttons.forEach((button) => {
         const isActive = button.getAttribute("data-tab-target") === targetId;
+        button.setAttribute("role", "tab");
         button.classList.toggle("gh-tab-btn-active", isActive);
         button.setAttribute("aria-selected", isActive ? "true" : "false");
+        button.setAttribute("tabindex", isActive ? "0" : "-1");
       });
 
       panels.forEach((panel) => {
         const isActive = panel.id === targetId;
+        panel.setAttribute("role", "tabpanel");
         panel.classList.toggle("hidden", !isActive);
       });
+
+      if (userInitiated) {
+        if (groupName === "admin-main" || groupName === "admin-data") {
+          clearElementOutput("adminOutput");
+        }
+        if (groupName === "supplier-main") {
+          clearElementOutput("supplierResult");
+          clearElementOutput("supplierManageOutput");
+        }
+        if (currentUserRole === "admin") {
+          if (targetId === "admin-data-accounts") loadUsersForAdmin();
+          if (targetId === "admin-data-suppliers") loadAllSuppliersForAdmin();
+          if (targetId === "admin-data-pending") loadPendingSuppliers();
+          if (targetId === "admin-data-bookings") loadAllBookings();
+          if (targetId === "admin-data-requirements") loadAdminRequirementLeads();
+          if (targetId === "admin-panel-data" && lastRenderedAdminUsers === null) loadUsersForAdmin();
+        }
+        if (currentUserRole === "supplier" || currentUserRole === "admin") {
+          if (targetId === "supplier-panel-buyer-leads") loadSupplierRequirementLeads();
+        }
+      }
     };
 
     buttons.forEach((button) => {
       button.addEventListener("click", () => {
         const targetId = button.getAttribute("data-tab-target");
-        if (targetId) activateTab(targetId);
+        if (targetId) activateTab(targetId, { userInitiated: true });
       });
     });
 
     const defaultButton = buttons.find((button) => button.hasAttribute("data-tab-default")) || buttons[0];
     const defaultTargetId = defaultButton && defaultButton.getAttribute("data-tab-target");
-    if (defaultTargetId) activateTab(defaultTargetId);
+    if (defaultTargetId) activateTab(defaultTargetId, { userInitiated: false });
   });
 }
 
@@ -2412,6 +2495,9 @@ function setOtpRole(role) {
   const allowedRoles = ["user", "supplier", "admin"];
   if (!allowedRoles.includes(role)) return;
   const select = document.getElementById("otpRole");
+  if (select && select.value !== role) {
+    otpCodeIssued = false;
+  }
   if (select) select.value = role;
 
   const roleButtons = {
@@ -2435,11 +2521,67 @@ function setOtpRole(role) {
   clearLoginStatus();
 }
 
-function continueWithOtpRole() {
+function syncOtpHistory(step) {
+  const hashMap = { 1: "#role", 2: "#email", 3: "#otp" };
+  const targetHash = hashMap[step] || "#role";
+  try {
+    if (window.history && window.location.hash !== targetHash) {
+      window.history.pushState({ otpStep: step }, "", targetHash);
+    }
+  } catch (_) {
+    // Ignore history API restrictions in embedded contexts.
+  }
+}
+
+function goToOtpStep(step, { pushHistory = true } = {}) {
+  const target = Number(step);
+  if (target === 1) {
+    editOtpRole({ pushHistory });
+    return;
+  }
+  if (target === 2) {
+    if (!document.getElementById("otpRole")?.value) {
+      editOtpRole({ pushHistory: false });
+      setLocalizedText("loginResult", "otp_role_required");
+      return;
+    }
+    editOtpEmail({ pushHistory });
+    return;
+  }
+  if (target === 3) {
+    if (!document.getElementById("otpRole")?.value) {
+      editOtpRole({ pushHistory: false });
+      setLocalizedText("loginResult", "otp_role_required");
+      return;
+    }
+    const email = document.getElementById("otpEmail")?.value?.trim() || "";
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      editOtpEmail({ pushHistory: false });
+      setLocalizedText("loginResult", "otp_email_required");
+      return;
+    }
+    if (!otpCodeIssued) {
+      editOtpEmail({ pushHistory: false });
+      return;
+    }
+    currentOtpStep = 3;
+    clearLoginStatus();
+    refreshOtpLoginBadges();
+    updateOtpStepIndicator(3);
+    document.getElementById("otpRoleStep")?.classList.add("hidden");
+    document.getElementById("otpContactStep")?.classList.add("hidden");
+    document.getElementById("otpCodeStep")?.classList.remove("hidden");
+    document.getElementById("otpCode")?.focus();
+    if (pushHistory) syncOtpHistory(3);
+  }
+}
+
+function continueWithOtpRole({ pushHistory = true } = {}) {
   if (!document.getElementById("otpRole")?.value) {
     setLocalizedText("loginResult", "otp_role_required");
     return;
   }
+  currentOtpStep = 2;
   clearLoginStatus();
   refreshOtpLoginBadges();
   updateOtpStepIndicator(2);
@@ -2447,28 +2589,30 @@ function continueWithOtpRole() {
   document.getElementById("otpCodeStep")?.classList.add("hidden");
   document.getElementById("otpContactStep")?.classList.remove("hidden");
   setLocalizedText("otpHint", "otp_email_hint");
+  if (pushHistory) syncOtpHistory(2);
   document.getElementById("otpEmail")?.focus();
 }
 
-function editOtpRole() {
+function editOtpRole({ pushHistory = true } = {}) {
+  currentOtpStep = 1;
   clearLoginStatus();
-  const codeInput = document.getElementById("otpCode");
-  if (codeInput) codeInput.value = "";
   updateOtpStepIndicator(1);
   document.getElementById("otpCodeStep")?.classList.add("hidden");
   document.getElementById("otpContactStep")?.classList.add("hidden");
   document.getElementById("otpRoleStep")?.classList.remove("hidden");
   setLocalizedText("otpHint", "otp_email_hint");
+  if (pushHistory) syncOtpHistory(1);
 }
 
-function editOtpEmail() {
+function editOtpEmail({ pushHistory = true } = {}) {
+  currentOtpStep = 2;
   clearLoginStatus();
-  const codeInput = document.getElementById("otpCode");
-  if (codeInput) codeInput.value = "";
   updateOtpStepIndicator(2);
+  document.getElementById("otpRoleStep")?.classList.add("hidden");
   document.getElementById("otpCodeStep")?.classList.add("hidden");
   document.getElementById("otpContactStep")?.classList.remove("hidden");
   setLocalizedText("otpHint", "otp_email_hint");
+  if (pushHistory) syncOtpHistory(2);
   document.getElementById("otpEmail")?.focus();
 }
 
@@ -2512,11 +2656,15 @@ async function requestEmailOtp() {
       body: JSON.stringify(payload),
     });
     if (out.status === 200) {
+      currentOtpStep = 3;
+      otpCodeIssued = true;
       clearLoginStatus();
       refreshOtpLoginBadges();
       updateOtpStepIndicator(3);
+      document.getElementById("otpRoleStep")?.classList.add("hidden");
       document.getElementById("otpContactStep")?.classList.add("hidden");
       document.getElementById("otpCodeStep")?.classList.remove("hidden");
+      syncOtpHistory(3);
       document.getElementById("otpCode")?.focus();
       if (out.data.otp) {
         setLocalizedText("otpHint", "otp_requested", { otp: out.data.otp });
@@ -4225,9 +4373,9 @@ async function unblockSupplier() {
   setJSON("adminOutput", out);
 }
 
-async function deleteSupplierById() {
+async function deleteSupplierById(explicitId) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const supplierId = Number(document.getElementById("deleteSupplierId").value);
+  const supplierId = Number(explicitId || document.getElementById("deleteSupplierId")?.value);
   if (!supplierId) {
     setLocalizedText("adminOutput", "error_supplier_id_required");
     return;
@@ -4237,11 +4385,12 @@ async function deleteSupplierById() {
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}`, { method: "DELETE" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) await loadAllSuppliersForAdmin();
 }
 
-async function deleteUserById() {
+async function deleteUserById(explicitId) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const userId = Number(document.getElementById("deleteUserId").value);
+  const userId = Number(explicitId || document.getElementById("deleteUserId")?.value);
   if (!userId) {
     setLocalizedText("adminOutput", "error_user_id_required");
     return;
@@ -4251,11 +4400,12 @@ async function deleteUserById() {
   const out = await requestJSON(`/api/admin/users/${userId}`, { method: "DELETE" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) await loadUsersForAdmin();
 }
 
-async function blockUserByAdmin() {
+async function blockUserByAdmin(explicitId) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const userId = Number(document.getElementById("blockUserId").value);
+  const userId = Number(explicitId || document.getElementById("blockUserId")?.value);
   if (!userId) {
     setLocalizedText("adminOutput", "error_user_id_required");
     return;
@@ -4263,11 +4413,12 @@ async function blockUserByAdmin() {
   const out = await requestJSON(`/api/admin/users/${userId}/block`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) await loadUsersForAdmin();
 }
 
-async function unblockUserByAdmin() {
+async function unblockUserByAdmin(explicitId) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const userId = Number(document.getElementById("blockUserId").value);
+  const userId = Number(explicitId || document.getElementById("blockUserId")?.value);
   if (!userId) {
     setLocalizedText("adminOutput", "error_user_id_required");
     return;
@@ -4275,62 +4426,327 @@ async function unblockUserByAdmin() {
   const out = await requestJSON(`/api/admin/users/${userId}/unblock`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) await loadUsersForAdmin();
+}
+
+function renderAdminUsersList() {
+  const wrap = document.getElementById("adminUserList");
+  if (!wrap || lastRenderedAdminUsers === null) return;
+  const query = (document.getElementById("adminUserFilter")?.value || "").trim().toLowerCase();
+  const rows = lastRenderedAdminUsers.filter((user) => {
+    if (!query) return true;
+    const haystack = [user.id, user.name, user.email, user.phone, user.role, roleLabel(user.role)]
+      .filter((part) => part !== null && part !== undefined)
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(query);
+  });
+  if (!rows.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_no_users"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = rows.map((user) => {
+    const isBlocked = Boolean(user.blocked);
+    const statusBadge = isBlocked
+      ? `<span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700">${escapeHtml(t("admin_status_blocked"))}</span>`
+      : `<span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">${escapeHtml(t("admin_status_active"))}</span>`;
+    const isAdmin = user.role === "admin";
+    return `
+      <article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-900">#${Number(user.id)} · ${escapeHtml(user.name || "")}</span>
+            <span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-800">${escapeHtml(roleLabel(user.role))}</span>
+            ${statusBadge}
+          </div>
+          <p class="mt-1 break-all text-xs text-slate-600">${escapeHtml(user.email || "-")} ${user.phone ? `· ${escapeHtml(user.phone)}` : ""}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="startEditAdminUser(${Number(user.id)})" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">${escapeHtml(t("admin_edit_btn"))}</button>
+          ${isAdmin ? "" : `<button type="button" onclick="${isBlocked ? "unblockUserByAdmin" : "blockUserByAdmin"}(${Number(user.id)})" class="rounded-lg border ${isBlocked ? "border-emerald-300 text-emerald-800 hover:bg-emerald-50" : "border-amber-300 text-amber-800 hover:bg-amber-50"} px-3 py-1.5 text-xs font-bold">${escapeHtml(t(isBlocked ? "admin_unblock_user_btn" : "admin_block_user_btn"))}</button>`}
+          ${isAdmin ? "" : `<button type="button" onclick="deleteUserById(${Number(user.id)})" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">${escapeHtml(t("admin_delete_btn"))}</button>`}
+        </div>
+      </article>`;
+  }).join("");
+}
+
+function startEditAdminUser(userId) {
+  const user = (lastRenderedAdminUsers || []).find((row) => Number(row.id) === Number(userId));
+  if (!user) return;
+  const idEl = document.getElementById("editUserId");
+  const nameEl = document.getElementById("managedUserName");
+  const emailEl = document.getElementById("managedUserEmail");
+  const phoneEl = document.getElementById("managedUserPhone");
+  const roleEl = document.getElementById("managedUserRole");
+  const titleEl = document.getElementById("managedUserFormTitle");
+  const cancelBtn = document.getElementById("managedUserCancelBtn");
+  if (idEl) idEl.value = String(user.id);
+  if (nameEl) nameEl.value = user.name || "";
+  if (emailEl) emailEl.value = user.email || "";
+  if (phoneEl) phoneEl.value = user.phone || "";
+  if (roleEl && (user.role === "user" || user.role === "supplier")) {
+    roleEl.value = user.role;
+    roleEl.disabled = false;
+  } else if (roleEl) {
+    roleEl.disabled = true;
+  }
+  if (titleEl) titleEl.textContent = formatMessage(t("admin_edit_user_form_title"), { id: user.id });
+  if (cancelBtn) cancelBtn.classList.remove("hidden");
+  nameEl?.focus();
+}
+
+function resetAdminUserForm() {
+  ["editUserId", "managedUserName", "managedUserEmail", "managedUserPhone"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  const roleEl = document.getElementById("managedUserRole");
+  if (roleEl) {
+    roleEl.value = "user";
+    roleEl.disabled = false;
+  }
+  const titleEl = document.getElementById("managedUserFormTitle");
+  if (titleEl) titleEl.textContent = t("admin_add_user_form_title");
+  document.getElementById("managedUserCancelBtn")?.classList.add("hidden");
 }
 
 async function loadUsersForAdmin() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const out = await requestJSON("/api/admin/users");
   if (handleUnauthorizedResult(out, "adminOutput")) return;
-  if (out.status === 200 && Array.isArray(out.data) && out.data.length === 0) {
-    setLocalizedText("adminOutput", "admin_no_users");
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminUsers = out.data;
+    renderAdminUsersList();
+    setLocalizedText(
+      "adminOutput",
+      out.data.length ? "result_count" : "admin_no_users",
+      { count: out.data.length },
+    );
     return;
   }
   setJSON("adminOutput", out);
 }
 
-async function createManagedUserByAdmin() {
+async function saveManagedUserByAdmin() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const name = document.getElementById("managedUserName").value.trim();
-  const phone = document.getElementById("managedUserPhone").value.trim();
-  const role = document.getElementById("managedUserRole").value;
-  if (!name || !phone) {
+  const editId = Number(document.getElementById("editUserId")?.value || 0);
+  const name = document.getElementById("managedUserName")?.value?.trim() || "";
+  const email = document.getElementById("managedUserEmail")?.value?.trim() || "";
+  const phone = document.getElementById("managedUserPhone")?.value?.trim() || "";
+  const roleEl = document.getElementById("managedUserRole");
+  const role = roleEl?.value || "user";
+
+  if (!name || (!editId && !email && !phone)) {
     setLocalizedText("adminOutput", "error_managed_user_required");
     return;
   }
 
-  const out = await requestJSON("/api/admin/users", {
-    method: "POST",
-    body: JSON.stringify({ name, phone, role }),
-  });
+  let out;
+  if (editId) {
+    const payload = { name, phone };
+    if (email) payload.email = email;
+    if (roleEl && !roleEl.disabled) payload.role = role;
+    out = await requestJSON(`/api/admin/users/${editId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  } else {
+    const payload = { name, role };
+    if (email) payload.email = email;
+    if (phone) payload.phone = phone;
+    out = await requestJSON("/api/admin/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
   if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && out.data?.id) {
+    resetAdminUserForm();
+    await loadUsersForAdmin();
+    setLocalizedText("adminOutput", "admin_user_saved", { id: out.data.id });
+    return;
+  }
   setJSON("adminOutput", out);
 }
 
-async function createManagedSupplierByAdmin() {
-  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const ownerName = document.getElementById("managedSupplierOwnerName").value.trim();
-  const ownerPhone = document.getElementById("managedSupplierOwnerPhone").value.trim();
-  const businessName = document.getElementById("managedSupplierBusiness").value.trim();
-  const supplierPhone = document.getElementById("managedSupplierPhone").value.trim();
-  const address = document.getElementById("managedSupplierAddress").value.trim();
+function createManagedUserByAdmin() {
+  return saveManagedUserByAdmin();
+}
 
-  if (!ownerName || !ownerPhone || !businessName || !supplierPhone || !address) {
-    setLocalizedText("adminOutput", "error_managed_supplier_required");
+function renderAdminSuppliersList() {
+  const wrap = document.getElementById("adminSupplierList");
+  if (!wrap || lastRenderedAdminSuppliers === null) return;
+  if (!lastRenderedAdminSuppliers.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_no_suppliers_found"))}</p>`;
     return;
   }
+  wrap.innerHTML = lastRenderedAdminSuppliers.map((sup) => {
+    const isApproved = Boolean(sup.approved);
+    const isBlocked = Boolean(sup.blocked);
+    return `
+      <article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-900">#${Number(sup.id)} · ${escapeHtml(sup.business_name || "")}</span>
+            <span class="rounded-full ${isApproved ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"} px-2.5 py-0.5 text-xs font-bold">${escapeHtml(t(isApproved ? "admin_status_approved" : "admin_status_pending"))}</span>
+            ${isBlocked ? `<span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700">${escapeHtml(t("admin_status_blocked"))}</span>` : ""}
+          </div>
+          <p class="mt-1 text-xs text-slate-600">${escapeHtml(sup.phone || "-")} · ${escapeHtml(sup.address || "-")}</p>
+          <p class="mt-0.5 break-all text-xs text-slate-500">${escapeHtml(sup.owner_name || "-")} · ${escapeHtml(sup.owner_email || "-")} ${sup.owner_phone ? `· ${escapeHtml(sup.owner_phone)}` : ""}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${isApproved ? "" : `<button type="button" onclick="approveSupplierById(${Number(sup.id)})" class="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-900">${escapeHtml(t("admin_approve_btn"))}</button>`}
+          <button type="button" onclick="startEditAdminSupplier(${Number(sup.id)})" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">${escapeHtml(t("admin_edit_btn"))}</button>
+          <button type="button" onclick="toggleAdminSupplierBlock(${Number(sup.id)}, ${isBlocked ? "false" : "true"})" class="rounded-lg border ${isBlocked ? "border-emerald-300 text-emerald-800 hover:bg-emerald-50" : "border-amber-300 text-amber-800 hover:bg-amber-50"} px-3 py-1.5 text-xs font-bold">${escapeHtml(t(isBlocked ? "admin_unblock_btn" : "admin_block_btn"))}</button>
+          <button type="button" onclick="deleteSupplierById(${Number(sup.id)})" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">${escapeHtml(t("admin_delete_btn"))}</button>
+        </div>
+      </article>`;
+  }).join("");
+}
 
-  const out = await requestJSON("/api/admin/suppliers", {
-    method: "POST",
-    body: JSON.stringify({
+function startEditAdminSupplier(supplierId) {
+  const sup = (lastRenderedAdminSuppliers || []).find((row) => Number(row.id) === Number(supplierId));
+  if (!sup) return;
+  const idEl = document.getElementById("editAdminSupplierId");
+  const ownerNameEl = document.getElementById("managedSupplierOwnerName");
+  const ownerEmailEl = document.getElementById("managedSupplierOwnerEmail");
+  const ownerPhoneEl = document.getElementById("managedSupplierOwnerPhone");
+  const businessEl = document.getElementById("managedSupplierBusiness");
+  const phoneEl = document.getElementById("managedSupplierPhone");
+  const addressEl = document.getElementById("managedSupplierAddress");
+  const titleEl = document.getElementById("managedSupplierFormTitle");
+  if (idEl) idEl.value = String(sup.id);
+  if (ownerNameEl) { ownerNameEl.value = sup.owner_name || ""; ownerNameEl.disabled = true; }
+  if (ownerEmailEl) { ownerEmailEl.value = sup.owner_email || ""; ownerEmailEl.disabled = true; }
+  if (ownerPhoneEl) { ownerPhoneEl.value = sup.owner_phone || ""; ownerPhoneEl.disabled = true; }
+  if (businessEl) businessEl.value = sup.business_name || "";
+  if (phoneEl) phoneEl.value = sup.phone || "";
+  if (addressEl) addressEl.value = sup.address || "";
+  if (titleEl) titleEl.textContent = formatMessage(t("admin_edit_supplier_form_title"), { id: sup.id });
+  document.getElementById("managedSupplierCancelBtn")?.classList.remove("hidden");
+  businessEl?.focus();
+}
+
+function resetAdminSupplierForm() {
+  [
+    "editAdminSupplierId",
+    "managedSupplierOwnerName",
+    "managedSupplierOwnerEmail",
+    "managedSupplierOwnerPhone",
+    "managedSupplierBusiness",
+    "managedSupplierPhone",
+    "managedSupplierAddress",
+  ].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) { el.value = ""; el.disabled = false; }
+  });
+  const titleEl = document.getElementById("managedSupplierFormTitle");
+  if (titleEl) titleEl.textContent = t("admin_add_supplier_form_title");
+  document.getElementById("managedSupplierCancelBtn")?.classList.add("hidden");
+}
+
+async function approveSupplierById(supplierId) {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const out = await requestJSON(`/api/admin/suppliers/${Number(supplierId)}/approve`, { method: "POST" });
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  setJSON("adminOutput", out);
+  if (out.status === 200) await loadAllSuppliersForAdmin();
+}
+
+async function toggleAdminSupplierBlock(supplierId, shouldBlock) {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const path = shouldBlock ? "block" : "unblock";
+  const out = await requestJSON(`/api/admin/suppliers/${Number(supplierId)}/${path}`, { method: "POST" });
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  setJSON("adminOutput", out);
+  if (out.status === 200) await loadAllSuppliersForAdmin();
+}
+
+async function loadAllSuppliersForAdmin() {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const out = await requestJSON("/api/admin/suppliers");
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminSuppliers = out.data;
+    renderAdminSuppliersList();
+    setLocalizedText(
+      "adminOutput",
+      out.data.length ? "result_count" : "admin_no_suppliers_found",
+      { count: out.data.length },
+    );
+    return;
+  }
+  setJSON("adminOutput", out);
+}
+
+async function saveManagedSupplierByAdmin() {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const editId = Number(document.getElementById("editAdminSupplierId")?.value || 0);
+  const ownerName = document.getElementById("managedSupplierOwnerName")?.value?.trim() || "";
+  const ownerEmail = document.getElementById("managedSupplierOwnerEmail")?.value?.trim() || "";
+  const ownerPhone = document.getElementById("managedSupplierOwnerPhone")?.value?.trim() || "";
+  const businessName = document.getElementById("managedSupplierBusiness")?.value?.trim() || "";
+  const supplierPhone = document.getElementById("managedSupplierPhone")?.value?.trim() || "";
+  const address = document.getElementById("managedSupplierAddress")?.value?.trim() || "";
+
+  let out;
+  if (editId) {
+    if (!businessName || !supplierPhone || !address) {
+      setLocalizedText("adminOutput", "error_managed_supplier_required");
+      return;
+    }
+    out = await requestJSON(`/api/admin/suppliers/${editId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ business_name: businessName, phone: supplierPhone, address }),
+    });
+  } else {
+    if (!ownerName || (!ownerEmail && !ownerPhone) || !businessName || !supplierPhone || !address) {
+      setLocalizedText("adminOutput", "error_managed_supplier_required");
+      return;
+    }
+    const payload = {
       owner_name: ownerName,
-      owner_phone: ownerPhone,
       business_name: businessName,
       supplier_phone: supplierPhone,
       address,
-    }),
-  });
+    };
+    if (ownerEmail) payload.owner_email = ownerEmail;
+    if (ownerPhone) payload.owner_phone = ownerPhone;
+    out = await requestJSON("/api/admin/suppliers", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
   if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && out.data?.id) {
+    resetAdminSupplierForm();
+    await loadAllSuppliersForAdmin();
+    setLocalizedText("adminOutput", "admin_supplier_saved", { id: out.data.id });
+    return;
+  }
   setJSON("adminOutput", out);
+}
+
+function createManagedSupplierByAdmin() {
+  return saveManagedSupplierByAdmin();
+}
+
+function renderAdminBookingsList() {
+  const wrap = document.getElementById("adminBookingList");
+  if (!wrap || lastRenderedAdminBookings === null) return;
+  if (!lastRenderedAdminBookings.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_no_bookings"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = lastRenderedAdminBookings.map((booking) => `
+    <article class="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-bold text-slate-900">#${Number(booking.id)} · Supplier #${Number(booking.supplier_id)}</span>
+        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">${escapeHtml(booking.status || "")}</span>
+      </div>
+      <p class="mt-2 text-slate-700">${escapeHtml(booking.description || "")}</p>
+      <p class="mt-1 text-xs text-slate-500">${booking.guest_name ? `${escapeHtml(booking.guest_name)} · ` : ""}${booking.guest_phone ? `${escapeHtml(booking.guest_phone)} · ` : ""}${booking.created_at ? escapeHtml(new Date(booking.created_at).toLocaleString()) : ""}</p>
+    </article>`).join("");
 }
 
 async function deleteSupplierItemByAdmin() {
@@ -4452,12 +4868,30 @@ async function loadAllBookings() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const out = await requestJSON("/api/admin/bookings");
   if (handleUnauthorizedResult(out, "adminOutput")) return;
-  if (out.status === 200 && Array.isArray(out.data) && out.data.length === 0) {
-    setLocalizedText("adminOutput", "admin_no_bookings");
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminBookings = out.data;
+    renderAdminBookingsList();
+    setLocalizedText(
+      "adminOutput",
+      out.data.length ? "result_count" : "admin_no_bookings",
+      { count: out.data.length },
+    );
     return;
   }
   setJSON("adminOutput", out);
 }
+
+window.addEventListener("popstate", () => {
+  if (!document.getElementById("otpRoleStep")) return;
+  const hash = window.location.hash;
+  if (hash === "#otp") {
+    goToOtpStep(3, { pushHistory: false });
+  } else if (hash === "#email") {
+    goToOtpStep(2, { pushHistory: false });
+  } else {
+    editOtpRole({ pushHistory: false });
+  }
+});
 
 document.addEventListener("DOMContentLoaded", async () => {
   initTabs();

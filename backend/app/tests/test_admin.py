@@ -271,3 +271,102 @@ def test_admin_category_activation_controls_supplier_listings(client):
         headers={"Authorization": f"Bearer {supplier_token}"},
     )
     assert rejected_reassignment.status_code == 400
+
+
+def test_admin_can_list_add_edit_email_buyers_and_suppliers(client):
+    admin_token = register_and_login(
+        client,
+        name="Admin Email Manager",
+        email="admin-email-manager@example.com",
+        password="secret123",
+        role="admin",
+    )
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    admin_id = client.get("/api/users/me", headers=headers).json()["id"]
+
+    # Create buyer by email only (no phone required).
+    created_buyer = client.post(
+        "/api/admin/users",
+        json={"name": "Email Buyer", "email": "email-buyer-admin@example.com", "role": "user"},
+        headers=headers,
+    )
+    assert created_buyer.status_code == 200
+    buyer_id = created_buyer.json()["id"]
+    assert created_buyer.json()["email"] == "email-buyer-admin@example.com"
+    assert created_buyer.json()["phone"] is None
+
+    # Admin sees buyer in GET /api/admin/users.
+    users = client.get("/api/admin/users", headers=headers).json()
+    assert any(u["id"] == buyer_id and u["email"] == "email-buyer-admin@example.com" for u in users)
+
+    # Admin can edit buyer name/email/phone/role.
+    edited_buyer = client.patch(
+        f"/api/admin/users/{buyer_id}",
+        json={
+            "name": "Updated Buyer",
+            "email": "updated-buyer@example.com",
+            "phone": "9876501234",
+            "role": "supplier",
+        },
+        headers=headers,
+    )
+    assert edited_buyer.status_code == 200
+    assert edited_buyer.json()["name"] == "Updated Buyer"
+    assert edited_buyer.json()["email"] == "updated-buyer@example.com"
+    assert edited_buyer.json()["phone"] == "919876501234"
+    assert edited_buyer.json()["role"] == "supplier"
+
+    # Admin cannot demote own account.
+    demote_self = client.patch(
+        f"/api/admin/users/{admin_id}",
+        json={"role": "user"},
+        headers=headers,
+    )
+    assert demote_self.status_code == 409
+
+    # Create approved supplier using owner email only.
+    created_supplier = client.post(
+        "/api/admin/suppliers",
+        json={
+            "owner_name": "Email Supplier Owner",
+            "owner_email": "email-supplier-owner@example.com",
+            "business_name": "Email Supply Co",
+            "supplier_phone": "9811112222",
+            "address": "Station Road Rampur",
+        },
+        headers=headers,
+    )
+    assert created_supplier.status_code == 200
+    supplier_id = created_supplier.json()["id"]
+    assert created_supplier.json()["approved"] is True
+
+    # Admin lists all suppliers with owner info.
+    all_suppliers = client.get("/api/admin/suppliers", headers=headers).json()
+    sup_row = next(row for row in all_suppliers if row["id"] == supplier_id)
+    assert sup_row["owner_email"] == "email-supplier-owner@example.com"
+    assert sup_row["business_name"] == "Email Supply Co"
+
+    # Admin edits supplier business details.
+    edited_supplier = client.patch(
+        f"/api/admin/suppliers/{supplier_id}",
+        json={
+            "business_name": "Updated Supply Co",
+            "phone": "9822223333",
+            "address": "Market Road Rampur",
+            "blocked": True,
+        },
+        headers=headers,
+    )
+    assert edited_supplier.status_code == 200
+    assert edited_supplier.json()["business_name"] == "Updated Supply Co"
+    assert edited_supplier.json()["phone"] == "919822223333"
+    assert edited_supplier.json()["blocked"] is True
+
+    # Dashboard & login templates expose expected tabs and clickable step buttons.
+    admin_html = client.get("/admin-dashboard").text
+    for marker in ("admin-data-accounts", "admin-data-suppliers", "adminUserList", "adminSupplierList", "adminBookingList"):
+        assert marker in admin_html, f"missing {marker}"
+
+    login_html = client.get("/login").text
+    for marker in ("goToOtpStep(1)", "goToOtpStep(2)", "goToOtpStep(3)"):
+        assert marker in login_html, f"missing {marker}"

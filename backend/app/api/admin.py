@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,14 +18,17 @@ from app.models.requirement import RequirementLead
 from app.models.supplier import Supplier
 from app.models.user import User
 from app.schemas.booking_schema import BookingOut
-from app.schemas.supplier_schema import CategoryOut, SupplierCreate
-from app.schemas.supplier_schema import SupplierOut
+from app.schemas.supplier_schema import CategoryOut, SupplierCreate, SupplierOut
 from app.schemas.requirement_schema import RequirementLeadOut
 from app.schemas.site_setting_schema import SiteSettingsOut, SiteSettingsUpdate
 from app.schemas.user_schema import MessageResponse, UserOut
 from app.services.supplier_service import create_supplier_profile, delete_supplier_service
 from app.services.site_setting_service import get_site_settings, seed_site_settings, update_site_settings
-from app.services.user_service import get_or_create_phone_role_user, normalize_phone
+from app.services.user_service import (
+    get_or_create_email_role_user,
+    get_or_create_phone_role_user,
+    normalize_phone,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -56,18 +60,61 @@ def _category_key_from_name(name: str) -> str:
     return out[:80] or "category"
 
 
+def _clean_optional_email(email: Optional[str]) -> Optional[str]:
+    if email is None:
+        return None
+    normalized = email.strip().lower()
+    if not normalized:
+        return None
+    if len(normalized) > 255 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
+        raise HTTPException(status_code=400, detail="Invalid email address")
+    return normalized
+
+
 class ManagedUserCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
-    phone: str = Field(min_length=7, max_length=20)
+    email: Optional[str] = Field(default=None, max_length=255)
+    phone: Optional[str] = Field(default=None, max_length=30)
     role: str = Field(default="user")
+
+
+class ManagedUserUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    email: Optional[str] = Field(default=None, max_length=255)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    role: Optional[str] = Field(default=None)
+    blocked: Optional[bool] = Field(default=None)
 
 
 class ManagedSupplierCreate(BaseModel):
     owner_name: str = Field(min_length=2, max_length=120)
-    owner_phone: str = Field(min_length=7, max_length=20)
+    owner_email: Optional[str] = Field(default=None, max_length=255)
+    owner_phone: Optional[str] = Field(default=None, max_length=30)
     business_name: str = Field(min_length=2, max_length=150)
     supplier_phone: str = Field(min_length=7, max_length=30)
     address: str = Field(min_length=5, max_length=300)
+
+
+class ManagedSupplierUpdate(BaseModel):
+    business_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    phone: Optional[str] = Field(default=None, min_length=7, max_length=30)
+    address: Optional[str] = Field(default=None, min_length=5, max_length=300)
+    approved: Optional[bool] = Field(default=None)
+    blocked: Optional[bool] = Field(default=None)
+
+
+class AdminSupplierOut(BaseModel):
+    id: int
+    user_id: int
+    business_name: str
+    phone: str
+    address: str
+    approved: bool
+    blocked: bool
+    owner_name: Optional[str] = None
+    owner_email: Optional[str] = None
+    owner_phone: Optional[str] = None
+    owner_blocked: bool = False
 
 
 def _get_supplier_or_404(db: Session, supplier_id: int) -> Supplier:
@@ -82,6 +129,22 @@ def _get_user_or_404(db: Session, user_id: int) -> User:
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     return user
+
+
+def _serialize_admin_supplier(supplier: Supplier, owner: Optional[User]) -> AdminSupplierOut:
+    return AdminSupplierOut(
+        id=supplier.id,
+        user_id=supplier.user_id,
+        business_name=supplier.business_name,
+        phone=supplier.phone,
+        address=supplier.address,
+        approved=bool(supplier.approved),
+        blocked=bool(supplier.blocked),
+        owner_name=owner.name if owner else None,
+        owner_email=owner.email if owner else None,
+        owner_phone=owner.phone if owner else None,
+        owner_blocked=bool(owner.blocked) if owner else False,
+    )
 
 
 @router.get("/users", response_model=list[UserOut])
@@ -102,17 +165,110 @@ def create_managed_user_endpoint(
     if safe_role not in {"user", "supplier"}:
         raise HTTPException(status_code=400, detail="Role must be user or supplier")
 
-    user = get_or_create_phone_role_user(
-        db,
-        phone=normalize_phone(payload.phone),
-        role=safe_role,
-        name=payload.name,
-    )
+    clean_email = _clean_optional_email(payload.email)
+    raw_phone = (payload.phone or "").strip()
+    clean_phone = normalize_phone(raw_phone) if raw_phone else None
+    if clean_phone and len(clean_phone) < 7:
+        raise HTTPException(status_code=400, detail="Invalid phone number")
+    if not clean_email and not clean_phone:
+        raise HTTPException(status_code=400, detail="Email or phone is required")
+
+    if clean_email:
+        user = get_or_create_email_role_user(
+            db,
+            email=clean_email,
+            role=safe_role,
+            name=payload.name.strip(),
+        )
+        if clean_phone:
+            existing_phone = db.query(User).filter(User.phone == clean_phone, User.id != user.id).first()
+            if existing_phone:
+                raise ConflictError("Phone already exists")
+            user.phone = clean_phone
+    else:
+        user = get_or_create_phone_role_user(
+            db,
+            phone=clean_phone or "",
+            role=safe_role,
+            name=payload.name.strip(),
+        )
     user.blocked = False
     db.commit()
     db.refresh(user)
     logger.info("Managed user created/updated user_id=%s role=%s", user.id, user.role)
     return user
+
+
+@router.patch("/users/{user_id}", response_model=UserOut)
+def update_managed_user_endpoint(
+    user_id: int,
+    payload: ManagedUserUpdate,
+    current_admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    user = _get_user_or_404(db, user_id)
+
+    if payload.name is not None:
+        clean_name = " ".join(payload.name.strip().split())
+        if len(clean_name) < 2:
+            raise HTTPException(status_code=400, detail="Name is required")
+        user.name = clean_name
+
+    if payload.email is not None:
+        clean_email = _clean_optional_email(payload.email)
+        if not clean_email:
+            raise HTTPException(status_code=400, detail="Invalid email address")
+        existing = db.query(User).filter(User.email == clean_email, User.id != user.id).first()
+        if existing:
+            raise ConflictError("Email already exists")
+        user.email = clean_email
+
+    if payload.phone is not None:
+        raw_phone = payload.phone.strip()
+        if not raw_phone:
+            user.phone = None
+        else:
+            clean_phone = normalize_phone(raw_phone)
+            if len(clean_phone) < 7:
+                raise HTTPException(status_code=400, detail="Invalid phone number")
+            existing_phone = db.query(User).filter(User.phone == clean_phone, User.id != user.id).first()
+            if existing_phone:
+                raise ConflictError("Phone already exists")
+            user.phone = clean_phone
+
+    if payload.role is not None:
+        safe_role = payload.role.strip().lower()
+        if user.id == current_admin.id and safe_role != "admin":
+            raise ConflictError("Admin cannot change own role")
+        if user.role == "admin" and safe_role != "admin":
+            raise ConflictError("Cannot demote admin account")
+        if safe_role not in {"user", "supplier", "admin"}:
+            raise HTTPException(status_code=400, detail="Role must be user or supplier")
+        user.role = safe_role
+
+    if payload.blocked is not None:
+        if user.id == current_admin.id and payload.blocked:
+            raise ConflictError("Admin cannot block own account")
+        user.blocked = bool(payload.blocked)
+
+    db.commit()
+    db.refresh(user)
+    logger.info("Managed user updated user_id=%s by_admin_id=%s", user.id, current_admin.id)
+    return user
+
+
+@router.get("/suppliers", response_model=list[AdminSupplierOut])
+def list_all_suppliers_endpoint(
+    _: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> list[AdminSupplierOut]:
+    rows = (
+        db.query(Supplier, User)
+        .outerjoin(User, Supplier.user_id == User.id)
+        .order_by(Supplier.id.asc())
+        .all()
+    )
+    return [_serialize_admin_supplier(supplier, owner) for supplier, owner in rows]
 
 
 @router.post("/suppliers", response_model=SupplierOut)
@@ -121,12 +277,37 @@ def create_managed_supplier_endpoint(
     _: User = Depends(require_roles("admin")),
     db: Session = Depends(get_db),
 ) -> SupplierOut:
-    supplier_owner = get_or_create_phone_role_user(
-        db,
-        phone=normalize_phone(payload.owner_phone),
-        role="supplier",
-        name=payload.owner_name,
-    )
+    clean_owner_email = _clean_optional_email(payload.owner_email)
+    raw_owner_phone = (payload.owner_phone or "").strip()
+    clean_owner_phone = normalize_phone(raw_owner_phone) if raw_owner_phone else None
+    if clean_owner_phone and len(clean_owner_phone) < 7:
+        raise HTTPException(status_code=400, detail="Invalid phone number")
+    if not clean_owner_email and not clean_owner_phone:
+        raise HTTPException(status_code=400, detail="Owner email or phone is required")
+
+    if clean_owner_email:
+        supplier_owner = get_or_create_email_role_user(
+            db,
+            email=clean_owner_email,
+            role="supplier",
+            name=payload.owner_name.strip(),
+        )
+        if clean_owner_phone:
+            existing_phone = (
+                db.query(User)
+                .filter(User.phone == clean_owner_phone, User.id != supplier_owner.id)
+                .first()
+            )
+            if existing_phone:
+                raise ConflictError("Phone already exists")
+            supplier_owner.phone = clean_owner_phone
+    else:
+        supplier_owner = get_or_create_phone_role_user(
+            db,
+            phone=clean_owner_phone or "",
+            role="supplier",
+            name=payload.owner_name.strip(),
+        )
     supplier_owner.blocked = False
     db.commit()
     db.refresh(supplier_owner)
@@ -146,6 +327,37 @@ def create_managed_supplier_endpoint(
     db.refresh(supplier)
     logger.info("Managed supplier created supplier_id=%s user_id=%s", supplier.id, supplier_owner.id)
     return supplier
+
+
+@router.patch("/suppliers/{supplier_id}", response_model=AdminSupplierOut)
+def update_managed_supplier_endpoint(
+    supplier_id: int,
+    payload: ManagedSupplierUpdate,
+    _: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> AdminSupplierOut:
+    supplier = _get_supplier_or_404(db, supplier_id)
+    if payload.business_name is not None:
+        clean_business = " ".join(payload.business_name.strip().split())
+        if len(clean_business) < 2:
+            raise HTTPException(status_code=400, detail="Business name is required")
+        supplier.business_name = clean_business
+    if payload.phone is not None:
+        supplier.phone = normalize_phone(payload.phone)
+    if payload.address is not None:
+        clean_address = " ".join(payload.address.strip().split())
+        if len(clean_address) < 5:
+            raise HTTPException(status_code=400, detail="Address is required")
+        supplier.address = clean_address
+    if payload.approved is not None:
+        supplier.approved = bool(payload.approved)
+    if payload.blocked is not None:
+        supplier.blocked = bool(payload.blocked)
+    db.commit()
+    db.refresh(supplier)
+    owner = db.query(User).filter(User.id == supplier.user_id).first()
+    logger.info("Managed supplier updated supplier_id=%s", supplier.id)
+    return _serialize_admin_supplier(supplier, owner)
 
 
 @router.get("/pending-suppliers", response_model=list[SupplierOut])

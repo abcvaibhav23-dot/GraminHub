@@ -106,4 +106,16 @@ Do not reset the PostgreSQL database. The previous SQLite database at `/tmp/gram
 - Remaining external secret configuration:
   - Email OTP delivery env vars are still missing in Vercel (`POST /api/auth/otp/email/request` returns `503`). Configure either free Gmail SMTP (`EMAIL_OTP_DELIVERY_MODE=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USE_SSL=0`, `SMTP_USERNAME`, `SMTP_PASSWORD`) or Resend (`EMAIL_OTP_DELIVERY_MODE=resend`, `RESEND_API_KEY`, verified `OTP_FROM_EMAIL`) directly in Vercel Environment Variables and redeploy.
 
+**Complete — 2026-12-28: Clickable login step navigation, tab UX fixes, and full Admin buyer/supplier management.**
+
+- Login steps (`v2/login.html`, `login.html`, `app.js`):
+  - Converted `1. Role`, `2. Email`, and `3. OTP` step pills into real clickable buttons (`goToOtpStep()`), synced URL hash history (`#role` / `#email` / `#otp`) for browser/mobile Back button support, and preserved `otpCodeIssued` across step previews unless the user changes role.
+- Dashboard tab toggling (`initTabs()` in `app.js`):
+  - Added `role="tablist"` / `role="tab"` / `role="tabpanel"` ARIA attributes, cleared stale status banners when switching tabs, and auto-loaded relevant Admin/Supplier data when opening tabs.
+- Admin buyer/supplier visibility and CRUD (`backend/app/api/admin.py`, `admin_dashboard.html`, `app.js`):
+  - Added `GET /api/admin/suppliers` (lists all suppliers with owner name/email/phone), `PATCH /api/admin/users/{user_id}` (edit name, email, phone, role, blocked; prevents self-demotion/self-block), and `PATCH /api/admin/suppliers/{supplier_id}` (edit business name, phone, address, approved, blocked).
+  - Updated `POST /api/admin/users` and `POST /api/admin/suppliers` to accept email-only accounts alongside phone accounts.
+  - Promoted **Accounts (Buyers/Suppliers)** and **All Suppliers** to dedicated top-level tabs inside **Data & Moderation** with rendered cards, search/filter, Add/Edit forms, Approve, Block/Unblock, and Delete buttons; also rendered readable cards for **All Bookings**.
+- Verification: full backend suite ran (`64 passed, 1 skipped` before removing unused `average_rating` field; `test_admin.py` re-ran cleanly at `5 passed`). `git diff --check` and `jsc` syntax + step-navigation/admin-rendering checks passed.
+
 At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.

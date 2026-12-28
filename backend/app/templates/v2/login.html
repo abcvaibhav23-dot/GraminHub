@@ -7,9 +7,15 @@
     <p data-ui-i18n="v2_login_subtitle" class="mt-2 text-base text-slate-700">पहले अपनी भूमिका चुनें। फिर ईमेल पर OTP भेजेंगे।</p>
 
     <ol id="otpStepIndicator" class="mt-5 grid grid-cols-3 gap-2 text-xs font-semibold" aria-label="Login steps">
-      <li id="otpStepPill1" class="rounded-full border border-brand-700 bg-brand-50 px-3 py-1.5 text-center text-brand-800">1. <span data-login-i18n="otp_step_role">भूमिका</span></li>
-      <li id="otpStepPill2" class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-center text-slate-600">2. <span data-login-i18n="otp_step_email">ईमेल</span></li>
-      <li id="otpStepPill3" class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-center text-slate-600">3. <span data-login-i18n="otp_step_verify">OTP</span></li>
+      <li id="otpStepPill1" class="rounded-full border border-brand-700 bg-brand-50 text-center text-brand-800 transition">
+        <button type="button" onclick="goToOtpStep(1)" class="w-full rounded-full px-3 py-1.5 font-semibold">1. <span data-login-i18n="otp_step_role">भूमिका</span></button>
+      </li>
+      <li id="otpStepPill2" class="rounded-full border border-slate-200 bg-slate-50 text-center text-slate-600 transition">
+        <button type="button" onclick="goToOtpStep(2)" class="w-full rounded-full px-3 py-1.5 font-semibold">2. <span data-login-i18n="otp_step_email">ईमेल</span></button>
+      </li>
+      <li id="otpStepPill3" class="rounded-full border border-slate-200 bg-slate-50 text-center text-slate-600 transition">
+        <button type="button" onclick="goToOtpStep(3)" class="w-full rounded-full px-3 py-1.5 font-semibold">3. <span data-login-i18n="otp_step_verify">OTP</span></button>
+      </li>
     </ol>
 
     <div class="mt-6 grid gap-3">
