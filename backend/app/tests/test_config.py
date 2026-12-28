@@ -76,7 +76,7 @@ def test_vercel_uses_secure_auth_defaults():
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "False webhook resend '' ''"
+    assert result.stdout.strip() == "False webhook resend '' 'cba.vaibhav23@gmail.com'"
 
 
 def test_email_otp_accepts_smtp_mode():

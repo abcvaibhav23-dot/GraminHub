@@ -80,4 +80,15 @@ Do not reset the PostgreSQL database. The previous SQLite database at `/tmp/gram
   - Real email delivery requires configuring either `EMAIL_OTP_DELIVERY_MODE=smtp` (e.g., Gmail App Password on `smtp.gmail.com:587`) or `EMAIL_OTP_DELIVERY_MODE=resend` (with `RESEND_API_KEY` and a verified `OTP_FROM_EMAIL`), plus `ADMIN_EMAIL_ALLOWLIST` for Admin email OTP login.
   - Interactive Chrome DevTools browser verification could not run in this session (`chrome_devtools` MCP was not loaded); verify visually after starting Docker PostgreSQL + backend.
 
+**Complete — 2026-12-28: Admin email allowlist default & "Tell us what you need" fixes.**
+
+- Set a default `ADMIN_EMAIL_ALLOWLIST` in `backend/app/core/config.py`, `docker-compose.yml`, and `backend/.env.example` (env var override still supported; value not recorded here).
+- Fixed buyer requirement ("Tell us what you need") issues in `backend/app/api/requirements.py` and `backend/app/static/js/app.js`:
+  - Validated trimmed `requirement_text` (rejects whitespace-only input with `400`) and `category_id` existence (returns `400 Invalid category` instead of FK `500`).
+  - Moved the 120s guest cooldown lock write until after validation and DB commit so invalid submissions do not lock guests out.
+  - Fixed double HTML escaping of requirement metadata in `renderSupplierRequirementLeads()`.
+  - Added Hindi/English `localizeApiMessage()` translations for requirement API errors.
+- Noted gap (intentionally unchanged to preserve privacy default): `enable_supplier_to_user_contact` is not seeded in `site_setting_service.py`, so supplier views always hide buyer phone numbers until that setting is wired into admin site settings.
+- Verification: `test_requirements.py`, `test_config.py`, and `test_auth.py` passed (`35 passed`); `git diff --check` and `jsc` syntax check passed.
+
 At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.

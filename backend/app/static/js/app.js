@@ -167,6 +167,10 @@ const uiText = {
     api_email_otp_console_blocked: "प्रोडक्शन में कंसोल ईमेल OTP की अनुमति नहीं है।",
     api_account_blocked: "यह खाता एडमिन द्वारा ब्लॉक किया गया है।",
     api_email_role_conflict: "यह ईमेल पहले से {role} के रूप में पंजीकृत है। कृपया उसी भूमिका से लॉगिन करें।",
+    api_requirement_phone_required: "संपर्क की अनुमति देने पर फोन नंबर जरूरी है।",
+    api_requirement_too_many_requests: "बहुत जल्दी दोबारा अनुरोध भेजा गया। कृपया थोड़ा इंतजार करें।",
+    api_requirement_not_found: "अनुरोध नहीं मिला।",
+    api_supplier_not_approved: "आपका सप्लायर प्रोफाइल अभी एडमिन द्वारा स्वीकृत नहीं है।",
 
     home_badge: "भरोसेमंद ग्रामीण मार्केटप्लेस",
     home_title: "अब गांव से ही सप्लायर, वाहन और रेंटल सेवा तुरंत बुक करें",
@@ -820,6 +824,10 @@ const uiText = {
     api_email_otp_console_blocked: "Console email OTP delivery is not allowed in production.",
     api_account_blocked: "Account is blocked by admin.",
     api_email_role_conflict: "This email is already registered as {role}. Please log in with the same role.",
+    api_requirement_phone_required: "A phone number is required when you opt in to contact.",
+    api_requirement_too_many_requests: "Too many requests. Please wait before submitting again.",
+    api_requirement_not_found: "Requirement not found.",
+    api_supplier_not_approved: "Your supplier profile is not approved yet.",
 
     home_badge: "Verified Rural Marketplace",
     home_title: "Find trusted local suppliers and book vehicles nearby",
@@ -2008,6 +2016,11 @@ function localizeApiMessage(message) {
     "Email OTP delivery failed": "api_email_otp_failed",
     "Console email OTP delivery is not allowed in production": "api_email_otp_console_blocked",
     "Account is blocked by admin": "api_account_blocked",
+    "Phone is required when contact_opt_in is enabled": "api_requirement_phone_required",
+    "Too many requests. Please wait.": "api_requirement_too_many_requests",
+    "Requirement not found": "api_requirement_not_found",
+    "Requirement description must be at least 3 characters": "buyer_requirement_text_required",
+    "Supplier is not approved": "api_supplier_not_approved",
   };
   const key = keys[message];
   if (key) return t(key);
@@ -2773,7 +2786,7 @@ function renderSupplierRequirementLeads() {
       : "";
     return `
       <article class="rounded-xl border border-slate-200 p-4">
-        <p class="text-xs font-bold text-emerald-800">${escapeHtml(requirementCardMeta(lead))}</p>
+        <p class="text-xs font-bold text-emerald-800">${requirementCardMeta(lead)}</p>
         <p class="mt-2 whitespace-pre-wrap text-sm font-semibold text-slate-900">${escapeHtml(lead.requirement_text)}</p>
         <p class="mt-2 text-sm text-slate-700">${contact}</p>
         ${channels ? `<p class="mt-1 text-xs text-slate-500">${escapeHtml(channels)}</p>` : ""}

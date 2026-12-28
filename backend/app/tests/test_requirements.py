@@ -178,3 +178,60 @@ def test_guest_requirement_requires_contact_consent_for_phone_storage(client):
     assert created.status_code == 200
     assert created.json()["contact_opt_in"] is False
     assert created.json()["contact_phone"] is None
+
+
+def test_requirement_validation_and_guest_cooldown_behavior(client):
+    guest_requirement_locks.clear()
+
+    # Invalid phone fails validation without locking the guest out for 120s.
+    bad_phone = client.post(
+        "/api/requirements/guest",
+        json={
+            "requirement_text": "Need cement bags",
+            "guest_name": "Guest Buyer",
+            "guest_phone": "       ",
+            "contact_opt_in": True,
+        },
+    )
+    assert bad_phone.status_code == 400
+
+    blank_text = client.post(
+        "/api/requirements/guest",
+        json={
+            "requirement_text": "   ",
+            "guest_name": "Guest Buyer",
+        },
+    )
+    assert blank_text.status_code == 400
+
+    bad_category = client.post(
+        "/api/requirements/guest",
+        json={
+            "category_id": 999999,
+            "requirement_text": "Need cement bags",
+            "guest_name": "Guest Buyer",
+        },
+    )
+    assert bad_category.status_code == 400
+
+    # Immediate valid retry succeeds because previous failures did not set cooldown.
+    ok = client.post(
+        "/api/requirements/guest",
+        json={
+            "requirement_text": "Need cement bags",
+            "guest_name": "Guest Buyer",
+            "guest_phone": "9123456789",
+            "contact_opt_in": True,
+        },
+    )
+    assert ok.status_code == 200
+
+    # Second submission right after success hits cooldown.
+    rate_limited = client.post(
+        "/api/requirements/guest",
+        json={
+            "requirement_text": "Need more cement bags",
+            "guest_name": "Guest Buyer",
+        },
+    )
+    assert rate_limited.status_code == 429

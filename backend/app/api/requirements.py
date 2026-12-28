@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_db
 from app.core.security import get_current_user, require_roles
+from app.models.category import Category
 from app.models.requirement import RequirementLead
 from app.models.supplier import Supplier
 from app.models.user import User
@@ -44,6 +45,25 @@ def _clean_text(value: Optional[str], max_len: int) -> Optional[str]:
     return cleaned[:max_len]
 
 
+def _validate_requirement_text(value: str) -> str:
+    cleaned = _clean_text(value, 500) or ""
+    if len(cleaned) < 3:
+        raise HTTPException(
+            status_code=400,
+            detail="Requirement description must be at least 3 characters",
+        )
+    return cleaned
+
+
+def _validate_category_id(db: Session, category_id: Optional[int]) -> Optional[int]:
+    if category_id is None:
+        return None
+    exists = db.query(Category.id).filter(Category.id == category_id).first()
+    if not exists:
+        raise HTTPException(status_code=400, detail="Invalid category")
+    return category_id
+
+
 @router.post("", response_model=RequirementLeadOut)
 def create_requirement(
     payload: RequirementLeadCreate,
@@ -51,6 +71,8 @@ def create_requirement(
     db: Session = Depends(get_db),
 ) -> RequirementLeadOut:
     _requirement_feature_enabled(db)
+    requirement_text = _validate_requirement_text(payload.requirement_text)
+    category_id = _validate_category_id(db, payload.category_id)
 
     contact_phone = _clean_text(payload.contact_phone, 30)
     if payload.contact_opt_in:
@@ -63,8 +85,8 @@ def create_requirement(
 
     lead = RequirementLead(
         user_id=current_user.id,
-        category_id=payload.category_id,
-        requirement_text=_clean_text(payload.requirement_text, 500) or "",
+        category_id=category_id,
+        requirement_text=requirement_text,
         location=_clean_text(payload.location, 120),
         contact_opt_in=bool(payload.contact_opt_in),
         allow_call=bool(payload.allow_call),
@@ -122,13 +144,19 @@ def create_requirement_guest(
     now = time.time()
     if lock_key in guest_requirement_locks and now - guest_requirement_locks[lock_key] < GUEST_REQUIREMENT_COOLDOWN_SECONDS:
         raise HTTPException(status_code=429, detail="Too many requests. Please wait.")
-    guest_requirement_locks[lock_key] = now
 
-    contact_phone = normalize_phone(payload.guest_phone) if payload.contact_opt_in and payload.guest_phone else None
+    requirement_text = _validate_requirement_text(payload.requirement_text)
+    category_id = _validate_category_id(db, payload.category_id)
+    contact_phone = _clean_text(payload.guest_phone, 30)
+    if payload.contact_opt_in:
+        if not contact_phone:
+            raise HTTPException(status_code=400, detail="Phone is required when contact_opt_in is enabled")
+        contact_phone = normalize_phone(contact_phone)
+
     lead = RequirementLead(
         user_id=None,
-        category_id=payload.category_id,
-        requirement_text=_clean_text(payload.requirement_text, 500) or "",
+        category_id=category_id,
+        requirement_text=requirement_text,
         location=_clean_text(payload.location, 120),
         contact_opt_in=bool(payload.contact_opt_in),
         allow_call=bool(payload.allow_call),
@@ -140,6 +168,7 @@ def create_requirement_guest(
     db.add(lead)
     db.commit()
     db.refresh(lead)
+    guest_requirement_locks[lock_key] = now
     return lead
 
 

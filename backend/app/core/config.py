@@ -96,7 +96,10 @@ class Settings:
         "ADMIN_PHONE_ALLOWLIST",
         "" if IS_VERCEL_DEPLOYMENT else "9000000001",
     )
-    ADMIN_EMAIL_ALLOWLIST: str = os.getenv("ADMIN_EMAIL_ALLOWLIST", "").strip().lower()
+    ADMIN_EMAIL_ALLOWLIST: str = os.getenv(
+        "ADMIN_EMAIL_ALLOWLIST",
+        "cba.vaibhav23@gmail.com",
+    ).strip().lower()
 
     PUBLIC_SUPPORT_EMAIL: str = os.getenv("PUBLIC_SUPPORT_EMAIL", "support@graminhub.in").strip()
     PUBLIC_SUPPORT_PHONE: str = os.getenv("PUBLIC_SUPPORT_PHONE", "+91-6362272078").strip()
