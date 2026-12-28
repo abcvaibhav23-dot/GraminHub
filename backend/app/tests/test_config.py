@@ -94,6 +94,16 @@ def test_email_otp_accepts_smtp_mode():
     assert result.stdout.strip() == "smtp 587"
 
 
+def test_otp_code_length_defaults_to_four_digits():
+    result = _import_settings(
+        {"APP_ENV": "development"},
+        "from app.core.config import settings; print(settings.OTP_CODE_LENGTH)",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "4"
+
+
 def test_vercel_requires_jwt_secret():
     result = _import_settings(
         {

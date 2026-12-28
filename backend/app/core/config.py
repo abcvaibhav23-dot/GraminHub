@@ -55,7 +55,7 @@ class Settings:
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "change-me-in-env")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
-    OTP_CODE_LENGTH: int = int(os.getenv("OTP_CODE_LENGTH", "6"))
+    OTP_CODE_LENGTH: int = int(os.getenv("OTP_CODE_LENGTH", "4"))
     OTP_EXPIRY_MINUTES: int = int(os.getenv("OTP_EXPIRY_MINUTES", "5"))
     OTP_MAX_VERIFY_ATTEMPTS: int = int(os.getenv("OTP_MAX_VERIFY_ATTEMPTS", "5"))
     OTP_RESEND_INTERVAL_SECONDS: int = int(os.getenv("OTP_RESEND_INTERVAL_SECONDS", "30"))
