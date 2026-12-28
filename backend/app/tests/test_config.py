@@ -15,7 +15,11 @@ def _import_settings(env_overrides, statement="from app.core.config import setti
         "DATABASE_URL",
         "POSTGRES_URL",
         "ADMIN_PHONE_ALLOWLIST",
+        "ADMIN_EMAIL_ALLOWLIST",
         "JWT_SECRET_KEY",
+        "EMAIL_OTP_DELIVERY_MODE",
+        "RESEND_API_KEY",
+        "OTP_FROM_EMAIL",
     ):
         env.pop(key, None)
     env.update(
@@ -67,11 +71,27 @@ def test_vercel_uses_secure_auth_defaults():
         },
         "from app.core.config import settings; "
         "print(settings.OTP_EXPOSE_IN_RESPONSE, settings.OTP_DELIVERY_MODE, "
-        "repr(settings.ADMIN_PHONE_ALLOWLIST))",
+        "settings.EMAIL_OTP_DELIVERY_MODE, repr(settings.ADMIN_PHONE_ALLOWLIST), "
+        "repr(settings.ADMIN_EMAIL_ALLOWLIST))",
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "False webhook ''"
+    assert result.stdout.strip() == "False webhook resend '' ''"
+
+
+def test_email_otp_accepts_smtp_mode():
+    result = _import_settings(
+        {
+            "APP_ENV": "development",
+            "EMAIL_OTP_DELIVERY_MODE": "smtp",
+            "SMTP_HOST": "smtp.gmail.com",
+            "SMTP_PORT": "587",
+        },
+        "from app.core.config import settings; print(settings.EMAIL_OTP_DELIVERY_MODE, settings.SMTP_PORT)",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "smtp 587"
 
 
 def test_vercel_requires_jwt_secret():

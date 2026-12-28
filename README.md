@@ -109,9 +109,18 @@ Main variables:
 | `JWT_ALGORITHM` | JWT algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | token expiry | `60` |
 | `OTP_EXPOSE_IN_RESPONSE` | expose demo OTP in API response (`1` dev, `0` prod) | `1` |
+| `EMAIL_OTP_DELIVERY_MODE` | email OTP delivery (`console` dev, `resend` or `smtp` prod) | `console` |
+| `RESEND_API_KEY` | Resend API key for email OTP delivery | *(set in env)* |
+| `OTP_FROM_EMAIL` | sender address for OTP emails (defaults to `SMTP_USERNAME` for SMTP) | `login@your-verified-domain` |
+| `SMTP_HOST` | free SMTP host (e.g. `smtp.gmail.com`) when mode is `smtp` | *(set in env)* |
+| `SMTP_PORT` | SMTP port (`587` STARTTLS or `465` SSL) | `587` |
+| `SMTP_USERNAME` | SMTP login username / email | *(set in env)* |
+| `SMTP_PASSWORD` | SMTP password or Gmail App Password | *(set in env)* |
+| `SMTP_USE_SSL` | force SSL (`1` for port 465, `0` for STARTTLS on 587) | `0` |
 | `CORS_ORIGINS` | allowed origins | `http://localhost:8001,http://127.0.0.1:8001,https://graminhub.in,https://www.graminhub.in` |
 | `RATE_LIMIT_PER_MINUTE` | per-IP limit | `120` |
 | `ADMIN_PHONE_ALLOWLIST` | phones allowed for Admin OTP login | `9000000001` |
+| `ADMIN_EMAIL_ALLOWLIST` | emails allowed for Admin email OTP login | *(set in env)* |
 | `PUBLIC_SUPPORT_EMAIL` | public support email in UI | `support@example.com` |
 | `PUBLIC_SUPPORT_PHONE` | public support phone in UI | `+91-9000000000` |
 | `PUBLIC_SUPPORT_WHATSAPP` | public WhatsApp number in UI | `+91-9000000000` |
@@ -201,7 +210,7 @@ make db-seed-demo
 
 Only seed or reset a disposable database. Do not add demo accounts to the existing marketplace database.
 
-Demo credentials:
+Legacy phone OTP demo identities (the current login page uses email OTP):
 
 - Admin (Owner): phone `9000000001` (OTP login, allowlisted)
 - Buyer: phone `9000000002` (OTP login)
@@ -275,21 +284,21 @@ flowchart TD
 
 Admin is an **operations** role, not a buyer role.
 
-- Allowlist: Admin OTP login works only for phone numbers in `ADMIN_PHONE_ALLOWLIST`.
+- Allowlist: Admin email OTP login works only for addresses in `ADMIN_EMAIL_ALLOWLIST`; the legacy phone OTP endpoint uses `ADMIN_PHONE_ALLOWLIST`.
 - Supplier ops: approve/verify suppliers, block/unblock suspicious accounts, handle disputes.
 - Platform controls: enable/disable WhatsApp/call features, monitor booking/call activity.
 - Production requirements:
   - `OTP_EXPOSE_IN_RESPONSE=0`
-  - Use real OTP delivery (configure `OTP_DELIVERY_MODE` + provider)
+  - Configure free email delivery using **Resend** (`EMAIL_OTP_DELIVERY_MODE=resend`, `RESEND_API_KEY`, verified `OTP_FROM_EMAIL`) or **SMTP** (`EMAIL_OTP_DELIVERY_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`)
   - Use migrations: `DB_BOOTSTRAP_MODE=migrations` and run Alembic before starting the app
 
 ### Production Admin login (real usage)
 
 1. Set env: `APP_ENV=production`, `OTP_EXPOSE_IN_RESPONSE=0`
-2. Add your real admin phone to: `ADMIN_PHONE_ALLOWLIST=+91XXXXXXXXXX`
-3. Configure real OTP delivery (`OTP_DELIVERY_MODE` not `console`)
-4. Restart backend
-5. Open `https://YOUR_DOMAIN/login` → select **Admin** → request OTP → verify OTP → you land on `.../admin-dashboard`
+2. Set `ADMIN_EMAIL_ALLOWLIST` to the admin email address.
+3. Configure either Resend (`EMAIL_OTP_DELIVERY_MODE=resend`, `RESEND_API_KEY`, verified `OTP_FROM_EMAIL`) or free SMTP (`EMAIL_OTP_DELIVERY_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`).
+4. Apply the Alembic migration before starting the app.
+5. Open `https://YOUR_DOMAIN/login` → choose **Admin** → enter the allowlisted email → verify the emailed OTP.
 
 ## 12) How To Test Locally (Demo IDs + Your Own Number)
 
@@ -304,25 +313,28 @@ Use existing local accounts, or seed demo data only in a disposable database. Th
 - `http://127.0.0.1:8001/`
 - `http://127.0.0.1:8001/login`
 
-Use the demo phone numbers from section **9) Demo Data**.
+Choose a role, enter an email address, and request an OTP. In development the OTP is written to backend logs and may be shown in the response.
 
 OTP visibility for local testing:
-- If `OTP_EXPOSE_IN_RESPONSE=1`, the OTP is returned in `/api/auth/otp/request` response.
-- If `OTP_DELIVERY_MODE=console`, OTP is printed in backend logs:
+- If `OTP_EXPOSE_IN_RESPONSE=1`, development OTPs may be returned in the phone or email OTP response.
+- If `EMAIL_OTP_DELIVERY_MODE=console`, email OTPs are printed in backend logs:
+  - `docker compose logs -f backend`
+- If `OTP_DELIVERY_MODE=console`, legacy phone OTPs are printed in backend logs:
   - `docker compose logs -f backend`
 
 ### B) “Real scenario” testing (your own phone/email)
 
 Buyer/Supplier:
-- You can use your own phone number for OTP login in **development**.
-- The system will create the account on first OTP request for that role (separate registration not required).
+- You can use any email address for OTP login in **development**.
+- The system creates the account after the first successfully verified OTP.
 
 Admin:
-- You can use your own phone number **only** if you add it to `ADMIN_PHONE_ALLOWLIST` and restart backend.
+- Add the admin email to `ADMIN_EMAIL_ALLOWLIST`; admin accounts cannot self-select an unapproved address.
 
 Email:
-- You can register with any email via `/register` in development.
-- OTP login does not require email.
+- Production email OTP supports two free options:
+  - **Resend free tier**: set `EMAIL_OTP_DELIVERY_MODE=resend`, `RESEND_API_KEY`, and `OTP_FROM_EMAIL` to a verified Resend sender.
+  - **Free SMTP (no custom domain needed)**: set `EMAIL_OTP_DELIVERY_MODE=smtp`, `SMTP_HOST` (e.g. `smtp.gmail.com`), `SMTP_PORT=587`, `SMTP_USERNAME`, and `SMTP_PASSWORD` (use a Google App Password for Gmail). `OTP_FROM_EMAIL` defaults to `SMTP_USERNAME` if omitted.
 
 ## 13) E2E / Automated Tests
 
@@ -551,7 +563,7 @@ Primary DB tables:
 
 ### 17.2 Key Backend Modules
 
-- `app/api/auth.py`: register + phone OTP token issuance
+- `app/api/auth.py`: registration plus phone/email OTP token issuance
 - `app/api/users.py`: own-profile read/update
 - `app/api/suppliers.py`: search, profile/service create/edit, bookings/reviews
 - `app/api/admin.py`: approval, moderation, delete operations, categories

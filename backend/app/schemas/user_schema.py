@@ -45,6 +45,17 @@ class PhoneOtpVerify(BaseModel):
     role: str = Field(default="user")
 
 
+class EmailOtpRequest(BaseModel):
+    email: str = Field(min_length=6, max_length=255)
+    role: str = Field(default="user")
+
+
+class EmailOtpVerify(BaseModel):
+    email: str = Field(min_length=6, max_length=255)
+    otp: str = Field(min_length=2, max_length=8)
+    role: str = Field(default="user")
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

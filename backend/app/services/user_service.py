@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from typing import Optional
 from sqlalchemy.orm import Session
 
@@ -176,4 +177,42 @@ def get_or_create_phone_role_user(
     db.commit()
     db.refresh(user)
     logger.info("OTP user auto-created user_id=%s role=%s phone=%s", user.id, safe_role, normalized_phone)
+    return user
+
+
+def get_or_create_email_role_user(
+    db: Session,
+    *,
+    email: str,
+    role: str,
+    name: Optional[str] = None,
+) -> User:
+    normalized_email = email.strip().lower()
+    normalized_role = (role or "").strip().lower()
+    safe_role = normalized_role if normalized_role in OTP_LOGIN_ROLES else "user"
+
+    user = db.query(User).filter(User.email == normalized_email).first()
+    if user:
+        if user.role != safe_role:
+            raise ConflictError(
+                f"Email is already registered as {user.role}. Please log in with the same role."
+            )
+        if name and name.strip():
+            user.name = name.strip()
+            db.commit()
+            db.refresh(user)
+        return user
+
+    display_name = (name or "").strip() or normalized_email.split("@", maxsplit=1)[0]
+    user = User(
+        name=display_name,
+        email=normalized_email,
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        role=safe_role,
+        blocked=False,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    logger.info("Email OTP user auto-created user_id=%s role=%s", user.id, safe_role)
     return user

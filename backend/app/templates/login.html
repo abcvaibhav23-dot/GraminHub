@@ -47,58 +47,87 @@
     <article class="gh-glass-card relative rounded-none bg-white/90 p-7 sm:p-10">
       <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 data-login-i18n="form_title" class="font-display mb-1 text-2xl font-bold text-slate-900">लॉगिन</h2>
-          <p data-login-i18n="form_desc" class="text-sm text-slate-600">खरीदार, सप्लायर और Owner/Admin के लिए सिर्फ मोबाइल नंबर और OTP लॉगिन उपयोग करें।</p>
+          <h2 data-ui-i18n="v2_login_title" class="font-display mb-1 text-2xl font-bold text-slate-900">लॉगिन (OTP)</h2>
+          <p data-ui-i18n="v2_login_subtitle" class="text-sm text-slate-600">पहले अपनी भूमिका चुनें। फिर ईमेल पर OTP भेजेंगे।</p>
         </div>
         <div class="rounded-full border border-brand-100 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
           <span data-login-i18n="secure_badge">Secure Login</span>
         </div>
       </div>
 
-      <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <h3 data-login-i18n="otp_title" class="font-display text-lg font-bold text-slate-900">मोबाइल OTP लॉगिन (खरीदार/सप्लायर/Admin)</h3>
-        <p data-login-i18n="otp_desc" class="mt-1 text-xs text-slate-600">Email की जरूरत नहीं। फोन नंबर डालें, OTP लें और लॉगिन करें।</p>
-        <p data-login-i18n="otp_admin_note" class="mt-1 text-[11px] text-slate-500">Owner/Admin login सिर्फ allowlisted नंबरों पर सक्षम है।</p>
-        <div class="mt-3 grid gap-3">
-          <input id="otpPhone" data-login-placeholder="otp_phone_placeholder" class="gh-input w-full rounded-xl px-3 py-2.5" placeholder="फोन नंबर" />
-          <select id="otpRole" class="gh-input w-full rounded-xl px-3 py-2.5">
-            <option data-login-option="otp_role_user" value="user">खरीदार</option>
-            <option data-login-option="otp_role_supplier" value="supplier">Supplier</option>
-            <option data-login-option="otp_role_admin" value="admin">Owner/Admin</option>
-          </select>
-          <div class="grid gap-2 sm:grid-cols-2">
-            <button onclick="requestPhoneOtp()" class="rounded-xl border border-brand-300 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
-              <span data-login-i18n="otp_request_btn">Get OTP</span>
-            </button>
-            <input id="otpCode" data-login-placeholder="otp_code_placeholder" class="gh-input w-full rounded-xl px-3 py-2.5" placeholder="Enter OTP" />
+      <ol id="otpStepIndicator" class="mb-4 grid grid-cols-3 gap-2 text-xs font-semibold" aria-label="Login steps">
+        <li id="otpStepPill1" class="rounded-full border border-brand-700 bg-brand-50 px-2.5 py-1.5 text-center text-brand-800">1. <span data-login-i18n="otp_step_role">भूमिका</span></li>
+        <li id="otpStepPill2" class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center text-slate-600">2. <span data-login-i18n="otp_step_email">ईमेल</span></li>
+        <li id="otpStepPill3" class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center text-slate-600">3. <span data-login-i18n="otp_step_verify">OTP</span></li>
+      </ol>
+
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 grid gap-3">
+        <section id="otpRoleStep" aria-labelledby="otpRoleQuestion">
+          <p id="otpRoleQuestion" data-ui-i18n="v2_login_role_question" class="text-base font-bold text-slate-900">आप कौन हैं?</p>
+          <p data-login-i18n="otp_role_helper" class="mt-1 text-xs text-slate-600">आगे बढ़ने के लिए अपनी एक भूमिका चुनें।</p>
+          <div class="mt-3 grid gap-2 sm:grid-cols-3">
+            <button id="otpRoleUser" type="button" aria-pressed="false" onclick="setOtpRole('user')" class="flex min-h-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-100"><span data-ui-i18n="v2_login_role_buyer">खरीदार</span></button>
+            <button id="otpRoleSupplier" type="button" aria-pressed="false" onclick="setOtpRole('supplier')" class="flex min-h-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-100"><span data-ui-i18n="v2_login_role_supplier">सप्लायर</span></button>
+            <button id="otpRoleAdmin" type="button" aria-pressed="false" onclick="setOtpRole('admin')" class="flex min-h-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-100"><span data-ui-i18n="v2_login_role_admin">एडमिन</span></button>
           </div>
-          <button onclick="verifyPhoneOtpLogin()" class="rounded-xl bg-brand-600 px-4 py-2.5 font-semibold text-white transition hover:bg-brand-700">
-            <span data-login-i18n="otp_verify_btn">Verify OTP & Login</span>
+          <select id="otpRole" class="hidden" aria-hidden="true">
+            <option value="">Select role</option>
+            <option value="user">Buyer</option>
+            <option value="supplier">Supplier</option>
+            <option value="admin">Admin</option>
+          </select>
+          <p id="otpAdminNote" data-login-i18n="otp_email_admin_note" class="mt-3 hidden rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Admin लॉगिन केवल allowlisted ईमेल पतों पर सक्षम है।</p>
+          <button id="otpRoleContinueBtn" type="button" onclick="continueWithOtpRole()" class="mt-3 min-h-[48px] w-full rounded-xl bg-brand-700 px-4 py-2.5 font-semibold text-white transition hover:bg-brand-900">
+            <span data-login-i18n="otp_continue_btn">आगे बढ़ें</span>
           </button>
-          {% if show_demo_hints %}
-          <p id="otpHint" data-login-i18n="otp_hint" class="text-xs text-slate-600">Demo OTP स्क्रीन पर दिखेगा।</p>
-          {% else %}
-          <p id="otpHint" data-login-i18n="otp_hint" class="text-xs text-slate-600">OTP भेज दिया गया है।</p>
-          {% endif %}
-        </div>
+        </section>
+
+        <section id="otpContactStep" class="hidden" aria-labelledby="otpEmailLabel">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="otpSelectedRoleBadge" class="inline-flex rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800"></span>
+            <button type="button" onclick="editOtpRole()" class="text-xs font-semibold text-brand-700 hover:underline">
+              <span data-login-i18n="otp_change_role_btn">भूमिका बदलें</span>
+            </button>
+          </div>
+          <form onsubmit="event.preventDefault(); requestEmailOtp();" class="mt-3 grid gap-3">
+            <label id="otpEmailLabel" data-ui-i18n="v2_login_email_label" class="block text-sm font-semibold text-slate-800" for="otpEmail">ईमेल पता</label>
+            <input id="otpEmail" type="email" autocomplete="email" inputmode="email" data-login-placeholder="otp_email_placeholder" class="gh-input min-h-[48px] w-full rounded-xl px-3 py-2.5" placeholder="you@example.com" />
+            <button id="otpSendBtn" type="submit" class="min-h-[48px] w-full rounded-xl bg-brand-700 px-4 py-2.5 font-semibold text-white transition hover:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-60">
+              <span data-login-i18n="otp_send_email_btn">ईमेल पर OTP भेजें</span>
+            </button>
+          </form>
+        </section>
+
+        <section id="otpCodeStep" class="hidden" aria-labelledby="otpCodeLabel">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="otpSentEmailBadge" class="inline-flex max-w-full truncate rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800"></span>
+            <div class="flex items-center gap-3 text-xs font-semibold">
+              <button type="button" onclick="editOtpEmail()" class="text-brand-700 hover:underline">
+                <span data-login-i18n="otp_change_email_btn">ईमेल बदलें</span>
+              </button>
+              <button type="button" onclick="editOtpRole()" class="text-slate-600 hover:underline">
+                <span data-login-i18n="otp_change_role_btn">भूमिका बदलें</span>
+              </button>
+            </div>
+          </div>
+          <form onsubmit="event.preventDefault(); verifyEmailOtpLogin();" class="mt-3 grid gap-3">
+            <label id="otpCodeLabel" data-ui-i18n="v2_login_otp_label" class="text-sm font-semibold text-slate-800" for="otpCode">OTP</label>
+            <input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" data-login-placeholder="otp_code_placeholder" class="gh-input min-h-[48px] w-full rounded-xl px-3 py-2.5 tracking-[0.2em]" placeholder="OTP दर्ज करें" />
+            <button id="otpVerifyBtn" type="submit" class="min-h-[48px] w-full rounded-xl bg-brand-600 px-4 py-2.5 font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60">
+              <span data-login-i18n="otp_verify_btn">OTP सत्यापित करें और लॉगिन करें</span>
+            </button>
+          </form>
+          <button id="otpResendBtn" type="button" onclick="requestEmailOtp()" class="mt-2 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
+            <span data-login-i18n="otp_resend_btn">OTP फिर से भेजें</span>
+          </button>
+        </section>
+
+        <p id="otpHint" data-login-i18n="otp_email_hint" class="text-xs text-slate-600" aria-live="polite">OTP आपके ईमेल पर भेजा जाएगा।</p>
       </div>
 
       <div data-login-i18n="token_note" class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
         इस MVP डेमो में टोकन localStorage में सेव होता है।
       </div>
-      {% if show_demo_hints %}
-      <div class="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/70 p-3 text-xs text-slate-700">
-        <p data-login-i18n="login_demo_title" class="font-semibold text-emerald-800">लोकल डेमो लॉगिन</p>
-        <p data-login-i18n="login_demo_desc" class="mt-1">make demo-ready के बाद इन मोबाइल नंबरों से OTP टेस्ट करें:</p>
-        <ul class="mt-2 space-y-1">
-          <!-- <li data-login-i18n="login_demo_admin">Admin: 9000000001</li> -->
-          <li data-login-i18n="login_demo_user">खरीदार: 9000000002</li>
-          <li data-login-i18n="login_demo_supplier_1">Supplier 1: 9000000003</li>
-          <li data-login-i18n="login_demo_supplier_2">Supplier 2: 9000000004</li>
-        </ul>
-        <p data-login-i18n="login_demo_password_hint" class="mt-2 font-semibold">OTP request के response में demo OTP दिखाई देता है।</p>
-      </div>
-      {% endif %}
       <pre id="loginResult" data-login-i18n="result_waiting" class="gh-status-pre mt-4 hidden rounded-xl p-3 text-xs" aria-live="polite"></pre>
       <p class="mt-4 text-sm text-slate-600">
         <span data-login-i18n="no_account">अकाउंट नहीं है?</span>

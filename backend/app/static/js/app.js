@@ -155,6 +155,18 @@ const uiText = {
     api_admin_self_delete: "एडमिन अपना खाता नहीं हटा सकता।",
     api_admin_self_block: "एडमिन अपना खाता ब्लॉक नहीं कर सकता।",
     api_role_invalid: "भूमिका केवल खरीदार या सप्लायर हो सकती है।",
+    api_invalid_email: "कृपया सही ईमेल पता दर्ज करें।",
+    api_invalid_otp: "OTP गलत है। कृपया फिर से जांचें।",
+    api_otp_expired: "OTP की समय-सीमा समाप्त हो गई है। नया OTP मंगाएं।",
+    api_otp_not_requested: "पहले ईमेल पर OTP मंगाएं।",
+    api_otp_too_many_attempts: "बहुत अधिक गलत प्रयास। कृपया नया OTP मंगाएं।",
+    api_otp_retry_after: "OTP अभी भेजा गया है। कृपया {seconds} सेकंड बाद पुनः प्रयास करें।",
+    api_admin_email_blocked: "इस ईमेल को एडमिन लॉगिन की अनुमति नहीं है।",
+    api_email_otp_not_configured: "ईमेल OTP सेवा अभी कॉन्फ़िगर नहीं है।",
+    api_email_otp_failed: "ईमेल OTP भेजने में समस्या आई। कृपया पुनः प्रयास करें।",
+    api_email_otp_console_blocked: "प्रोडक्शन में कंसोल ईमेल OTP की अनुमति नहीं है।",
+    api_account_blocked: "यह खाता एडमिन द्वारा ब्लॉक किया गया है।",
+    api_email_role_conflict: "यह ईमेल पहले से {role} के रूप में पंजीकृत है। कृपया उसी भूमिका से लॉगिन करें।",
 
     home_badge: "भरोसेमंद ग्रामीण मार्केटप्लेस",
     home_title: "अब गांव से ही सप्लायर, वाहन और रेंटल सेवा तुरंत बुक करें",
@@ -472,21 +484,41 @@ const uiText = {
     otp_desc: "Email की जरूरत नहीं। फोन नंबर डालें, OTP लें और लॉगिन करें।",
     otp_admin_note: "Owner/Admin लॉगिन सिर्फ allowlisted नंबरों पर सक्षम है।",
     v2_login_title: "लॉगिन (OTP)",
-    v2_login_subtitle: "सिर्फ मोबाइल नंबर डालें। OTP आएगा।",
-    v2_login_phone_label: "मोबाइल नंबर",
+    v2_login_subtitle: "पहले अपनी भूमिका चुनें। फिर ईमेल पर OTP भेजेंगे।",
     v2_login_role_question: "आप कौन हैं?",
     v2_login_role_buyer: "खरीदार",
-    v2_login_role_supplier: "Supplier",
-    v2_login_role_admin: "Admin",
+    v2_login_role_supplier: "सप्लायर",
+    v2_login_role_admin: "एडमिन",
+    v2_login_email_label: "ईमेल पता",
     v2_login_otp_label: "OTP",
-    otp_phone_placeholder: "फोन नंबर",
+    otp_email_placeholder: "you@example.com",
     otp_role_user: "खरीदार",
-    otp_role_supplier: "Supplier",
-    otp_role_admin: "Owner/Admin",
+    otp_role_supplier: "सप्लायर",
+    otp_role_admin: "एडमिन",
+    otp_phone_placeholder: "फोन नंबर",
+    otp_step_role: "भूमिका",
+    otp_step_email: "ईमेल",
+    otp_step_verify: "OTP",
+    otp_role_helper: "आगे बढ़ने के लिए अपनी एक भूमिका चुनें।",
+    otp_email_admin_note: "एडमिन लॉगिन केवल allowlisted ईमेल पतों पर सक्षम है।",
+    otp_selected_role_badge: "चुनी गई भूमिका: {role}",
+    otp_sent_email_badge: "OTP भेजा गया: {email}",
+    otp_continue_btn: "आगे बढ़ें",
+    otp_change_role_btn: "भूमिका बदलें",
+    otp_change_email_btn: "ईमेल बदलें",
+    otp_send_email_btn: "ईमेल पर OTP भेजें",
+    otp_sending_btn: "भेजा जा रहा है...",
+    otp_verifying_btn: "सत्यापित हो रहा है...",
+    otp_resend_btn: "OTP फिर से भेजें",
     otp_request_btn: "Get OTP",
-    otp_code_placeholder: "Enter OTP",
-    otp_verify_btn: "Verify OTP & Login",
+    otp_code_placeholder: "OTP दर्ज करें",
+    otp_verify_btn: "OTP सत्यापित करें और लॉगिन करें",
     otp_hint: "Demo OTP स्क्रीन पर दिखेगा।",
+    otp_email_hint: "OTP आपके ईमेल पर भेजा जाएगा।",
+    otp_role_required: "आगे बढ़ने से पहले अपनी भूमिका चुनें।",
+    otp_email_required: "कृपया सही ईमेल पता दर्ज करें।",
+    otp_email_sent: "OTP ईमेल भेजा गया। अपना इनबॉक्स (या Spam फ़ोल्डर) देखें।",
+    admin_email_not_allowed: "Admin लॉगिन के लिए allowlisted ईमेल का उपयोग करें।",
     otp_phone_required: "कृपया सही फोन नंबर दर्ज करें।",
     otp_code_required: "कृपया OTP दर्ज करें।",
     otp_requested: "OTP भेजा गया। Demo OTP: {otp}",
@@ -776,6 +808,18 @@ const uiText = {
     api_admin_self_delete: "Admin cannot delete own account.",
     api_admin_self_block: "Admin cannot block own account.",
     api_role_invalid: "Role must be Buyer or Supplier.",
+    api_invalid_email: "Please enter a valid email address.",
+    api_invalid_otp: "Invalid OTP. Please check and try again.",
+    api_otp_expired: "OTP has expired. Please request a new OTP.",
+    api_otp_not_requested: "Please request an OTP first.",
+    api_otp_too_many_attempts: "Too many invalid OTP attempts. Request a new OTP.",
+    api_otp_retry_after: "OTP was recently requested. Please retry after {seconds} seconds.",
+    api_admin_email_blocked: "Admin access is not allowed for this email.",
+    api_email_otp_not_configured: "Email OTP delivery is not configured yet.",
+    api_email_otp_failed: "Failed to send email OTP. Please try again.",
+    api_email_otp_console_blocked: "Console email OTP delivery is not allowed in production.",
+    api_account_blocked: "Account is blocked by admin.",
+    api_email_role_conflict: "This email is already registered as {role}. Please log in with the same role.",
 
     home_badge: "Verified Rural Marketplace",
     home_title: "Find trusted local suppliers and book vehicles nearby",
@@ -1094,21 +1138,41 @@ const uiText = {
     otp_desc: "No email needed. Enter phone, get an OTP, and log in.",
     otp_admin_note: "Owner/Admin login works only for allowlisted phone numbers.",
     v2_login_title: "Login (OTP)",
-    v2_login_subtitle: "Enter your mobile number. You will get an OTP.",
-    v2_login_phone_label: "Mobile number",
+    v2_login_subtitle: "Choose your role first. Then we will send an OTP to your email.",
     v2_login_role_question: "Who are you?",
     v2_login_role_buyer: "Buyer",
     v2_login_role_supplier: "Supplier",
     v2_login_role_admin: "Admin",
+    v2_login_email_label: "Email address",
     v2_login_otp_label: "OTP",
-    otp_phone_placeholder: "Phone number",
+    otp_email_placeholder: "you@example.com",
     otp_role_user: "Buyer",
     otp_role_supplier: "Supplier",
     otp_role_admin: "Owner/Admin",
+    otp_phone_placeholder: "Phone number",
+    otp_step_role: "Role",
+    otp_step_email: "Email",
+    otp_step_verify: "OTP",
+    otp_role_helper: "Select one role to continue.",
+    otp_email_admin_note: "Admin login works only for allowlisted email addresses.",
+    otp_selected_role_badge: "Selected role: {role}",
+    otp_sent_email_badge: "OTP sent to: {email}",
+    otp_continue_btn: "Continue",
+    otp_change_role_btn: "Change role",
+    otp_change_email_btn: "Change email",
+    otp_send_email_btn: "Send email OTP",
+    otp_sending_btn: "Sending...",
+    otp_verifying_btn: "Verifying...",
+    otp_resend_btn: "Resend OTP",
     otp_request_btn: "Get OTP",
     otp_code_placeholder: "Enter OTP",
     otp_verify_btn: "Verify OTP & Login",
     otp_hint: "Demo OTP appears on screen.",
+    otp_email_hint: "An OTP will be sent to your email.",
+    otp_role_required: "Choose your role before continuing.",
+    otp_email_required: "Enter a valid email address.",
+    otp_email_sent: "Email OTP sent. Check your inbox (or spam folder).",
+    admin_email_not_allowed: "Use an allowlisted email address for Admin login.",
     otp_phone_required: "Please enter a valid phone number.",
     otp_code_required: "Please enter OTP.",
     otp_requested: "OTP issued. Demo OTP: {otp}",
@@ -1543,6 +1607,7 @@ function applyLanguage(mode) {
   }
   renderLocalizedCategoryControls();
   renderBuyerRequirementList();
+  refreshOtpLoginBadges();
   renderAdminRequirementQueue();
   renderSupplierRequirementLeads();
   refreshLocalizedOutputMessages();
@@ -1933,9 +1998,28 @@ function localizeApiMessage(message) {
     "Admin cannot delete own account": "api_admin_self_delete",
     "Admin cannot block own account": "api_admin_self_block",
     "Role must be user or supplier": "api_role_invalid",
+    "Invalid email address": "api_invalid_email",
+    "Invalid OTP": "api_invalid_otp",
+    "OTP expired": "api_otp_expired",
+    "OTP not requested": "api_otp_not_requested",
+    "Too many invalid OTP attempts. Request a new OTP.": "api_otp_too_many_attempts",
+    "Admin access is not allowed for this email": "api_admin_email_blocked",
+    "Email OTP delivery is not configured": "api_email_otp_not_configured",
+    "Email OTP delivery failed": "api_email_otp_failed",
+    "Console email OTP delivery is not allowed in production": "api_email_otp_console_blocked",
+    "Account is blocked by admin": "api_account_blocked",
   };
   const key = keys[message];
-  return key ? t(key) : message;
+  if (key) return t(key);
+  const retryMatch = /^OTP recently requested\. Retry after (\d+) seconds$/.exec(message);
+  if (retryMatch) {
+    return formatMessage(t("api_otp_retry_after"), { seconds: retryMatch[1] });
+  }
+  const conflictMatch = /^Email is already registered as (user|supplier|admin)\. Please log in with the same role\.$/.exec(message);
+  if (conflictMatch) {
+    return formatMessage(t("api_email_role_conflict"), { role: roleLabel(conflictMatch[1]) });
+  }
+  return message;
 }
 
 async function requestJSON(path, options = {}) {
@@ -2264,6 +2348,218 @@ function getOtpAuthPayload(includeOtp) {
     payload.otp = document.getElementById("otpCode")?.value?.trim() || "";
   }
   return payload;
+}
+
+function clearLoginStatus() {
+  const resultEl = document.getElementById("loginResult");
+  if (resultEl) {
+    localizedOutputMessages.delete("loginResult");
+    resultEl.textContent = "";
+    resultEl.classList.add("hidden");
+  }
+}
+
+function updateOtpStepIndicator(activeStep) {
+  const pills = [
+    document.getElementById("otpStepPill1"),
+    document.getElementById("otpStepPill2"),
+    document.getElementById("otpStepPill3"),
+  ];
+  pills.forEach((pill, index) => {
+    if (!pill) return;
+    const stepNum = index + 1;
+    const isActive = stepNum === activeStep;
+    const isDone = stepNum < activeStep;
+    pill.classList.toggle("border-brand-700", isActive);
+    pill.classList.toggle("bg-brand-50", isActive);
+    pill.classList.toggle("text-brand-800", isActive);
+    pill.classList.toggle("border-emerald-300", isDone);
+    pill.classList.toggle("bg-emerald-50", isDone);
+    pill.classList.toggle("text-emerald-800", isDone);
+    pill.classList.toggle("border-slate-200", !isActive && !isDone);
+    pill.classList.toggle("bg-slate-50", !isActive && !isDone);
+    pill.classList.toggle("text-slate-600", !isActive && !isDone);
+  });
+}
+
+function refreshOtpLoginBadges() {
+  const role = document.getElementById("otpRole")?.value || "";
+  const roleBadge = document.getElementById("otpSelectedRoleBadge");
+  if (roleBadge && role) {
+    roleBadge.textContent = formatMessage(t("otp_selected_role_badge"), { role: roleLabel(role) });
+  }
+  const email = document.getElementById("otpEmail")?.value?.trim() || "";
+  const emailBadge = document.getElementById("otpSentEmailBadge");
+  if (emailBadge && email) {
+    emailBadge.textContent = formatMessage(t("otp_sent_email_badge"), { email });
+  }
+}
+
+function setOtpRole(role) {
+  const allowedRoles = ["user", "supplier", "admin"];
+  if (!allowedRoles.includes(role)) return;
+  const select = document.getElementById("otpRole");
+  if (select) select.value = role;
+
+  const roleButtons = {
+    user: document.getElementById("otpRoleUser"),
+    supplier: document.getElementById("otpRoleSupplier"),
+    admin: document.getElementById("otpRoleAdmin"),
+  };
+  Object.entries(roleButtons).forEach(([buttonRole, button]) => {
+    if (!button) return;
+    const selected = buttonRole === role;
+    button.setAttribute("aria-pressed", String(selected));
+    button.classList.toggle("border-brand-700", selected);
+    button.classList.toggle("bg-brand-50", selected);
+    button.classList.toggle("text-brand-800", selected);
+    button.classList.toggle("border-slate-200", !selected);
+  });
+
+  const adminNote = document.getElementById("otpAdminNote");
+  if (adminNote) adminNote.classList.toggle("hidden", role !== "admin");
+  refreshOtpLoginBadges();
+  clearLoginStatus();
+}
+
+function continueWithOtpRole() {
+  if (!document.getElementById("otpRole")?.value) {
+    setLocalizedText("loginResult", "otp_role_required");
+    return;
+  }
+  clearLoginStatus();
+  refreshOtpLoginBadges();
+  updateOtpStepIndicator(2);
+  document.getElementById("otpRoleStep")?.classList.add("hidden");
+  document.getElementById("otpCodeStep")?.classList.add("hidden");
+  document.getElementById("otpContactStep")?.classList.remove("hidden");
+  setLocalizedText("otpHint", "otp_email_hint");
+  document.getElementById("otpEmail")?.focus();
+}
+
+function editOtpRole() {
+  clearLoginStatus();
+  const codeInput = document.getElementById("otpCode");
+  if (codeInput) codeInput.value = "";
+  updateOtpStepIndicator(1);
+  document.getElementById("otpCodeStep")?.classList.add("hidden");
+  document.getElementById("otpContactStep")?.classList.add("hidden");
+  document.getElementById("otpRoleStep")?.classList.remove("hidden");
+  setLocalizedText("otpHint", "otp_email_hint");
+}
+
+function editOtpEmail() {
+  clearLoginStatus();
+  const codeInput = document.getElementById("otpCode");
+  if (codeInput) codeInput.value = "";
+  updateOtpStepIndicator(2);
+  document.getElementById("otpCodeStep")?.classList.add("hidden");
+  document.getElementById("otpContactStep")?.classList.remove("hidden");
+  setLocalizedText("otpHint", "otp_email_hint");
+  document.getElementById("otpEmail")?.focus();
+}
+
+function getEmailOtpAuthPayload(includeOtp) {
+  const email = document.getElementById("otpEmail")?.value?.trim() || "";
+  const role = document.getElementById("otpRole")?.value || "";
+  const payload = { email, role };
+  if (includeOtp) {
+    payload.otp = document.getElementById("otpCode")?.value?.trim() || "";
+  }
+  return payload;
+}
+
+function setOtpButtonLoading(buttonId, loading, loadingKey, idleKey) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  btn.disabled = loading;
+  const label = btn.querySelector("[data-login-i18n]");
+  if (label) {
+    label.textContent = t(loading ? loadingKey : idleKey);
+  }
+}
+
+async function requestEmailOtp() {
+  const payload = getEmailOtpAuthPayload(false);
+  if (!payload.role) {
+    editOtpRole();
+    setLocalizedText("loginResult", "otp_role_required");
+    return;
+  }
+  if (!payload.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(payload.email)) {
+    setLocalizedText("loginResult", "otp_email_required");
+    return;
+  }
+
+  setOtpButtonLoading("otpSendBtn", true, "otp_sending_btn", "otp_send_email_btn");
+  setOtpButtonLoading("otpResendBtn", true, "otp_sending_btn", "otp_resend_btn");
+  try {
+    const out = await requestJSON("/api/auth/otp/email/request", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (out.status === 200) {
+      clearLoginStatus();
+      refreshOtpLoginBadges();
+      updateOtpStepIndicator(3);
+      document.getElementById("otpContactStep")?.classList.add("hidden");
+      document.getElementById("otpCodeStep")?.classList.remove("hidden");
+      document.getElementById("otpCode")?.focus();
+      if (out.data.otp) {
+        setLocalizedText("otpHint", "otp_requested", { otp: out.data.otp });
+      } else {
+        setLocalizedText("otpHint", "otp_email_sent");
+      }
+      return;
+    }
+    setJSON("loginResult", out);
+  } finally {
+    setOtpButtonLoading("otpSendBtn", false, "otp_sending_btn", "otp_send_email_btn");
+    setOtpButtonLoading("otpResendBtn", false, "otp_sending_btn", "otp_resend_btn");
+  }
+}
+
+async function verifyEmailOtpLogin() {
+  const payload = getEmailOtpAuthPayload(true);
+  const expectedRole = payload.role;
+  if (!expectedRole) {
+    editOtpRole();
+    setLocalizedText("loginResult", "otp_role_required");
+    return;
+  }
+  if (!payload.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(payload.email)) {
+    editOtpEmail();
+    setLocalizedText("loginResult", "otp_email_required");
+    return;
+  }
+  if (!payload.otp) {
+    setLocalizedText("loginResult", "otp_code_required");
+    return;
+  }
+
+  setOtpButtonLoading("otpVerifyBtn", true, "otp_verifying_btn", "otp_verify_btn");
+  try {
+    const out = await requestJSON("/api/auth/otp/email/verify", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (out.data.access_token) {
+      localStorage.setItem("access_token", out.data.access_token);
+      const currentUser = await refreshCurrentUser();
+      if (expectedRole === "admin" && currentUser?.role !== "admin") {
+        localStorage.removeItem("access_token");
+        await refreshCurrentUser();
+        setLocalizedText("loginResult", "admin_email_not_allowed");
+        return;
+      }
+      setJSON("loginResult", out);
+      window.location.href = dashboardPathForRole(currentUser?.role || expectedRole);
+      return;
+    }
+    setJSON("loginResult", out);
+  } finally {
+    setOtpButtonLoading("otpVerifyBtn", false, "otp_verifying_btn", "otp_verify_btn");
+  }
 }
 
 async function requestPhoneOtp() {

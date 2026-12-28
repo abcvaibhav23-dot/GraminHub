@@ -71,9 +71,22 @@ class Settings:
         if IS_VERCEL_DEPLOYMENT or os.getenv("APP_ENV", "development").lower() == "production"
         else "console",
     ).strip().lower()
+    EMAIL_OTP_DELIVERY_MODE: str = os.getenv(
+        "EMAIL_OTP_DELIVERY_MODE",
+        "resend"
+        if IS_VERCEL_DEPLOYMENT or os.getenv("APP_ENV", "development").lower() == "production"
+        else "console",
+    ).strip().lower()
     OTP_WEBHOOK_URL: str = os.getenv("OTP_WEBHOOK_URL", "").strip()
     OTP_WEBHOOK_TOKEN: str = os.getenv("OTP_WEBHOOK_TOKEN", "").strip()
     OTP_HASH_PEPPER: str = os.getenv("OTP_HASH_PEPPER", "").strip()
+    RESEND_API_KEY: str = os.getenv("RESEND_API_KEY", "").strip()
+    OTP_FROM_EMAIL: str = os.getenv("OTP_FROM_EMAIL", "").strip()
+    SMTP_HOST: str = os.getenv("SMTP_HOST", "").strip()
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USERNAME: str = os.getenv("SMTP_USERNAME", "").strip()
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "").strip()
+    SMTP_USE_SSL: bool = os.getenv("SMTP_USE_SSL", "0") == "1"
     CORS_ORIGINS: str = os.getenv(
         "CORS_ORIGINS",
         "http://localhost:8001,http://127.0.0.1:8001,https://graminhub.in,https://www.graminhub.in",
@@ -83,6 +96,7 @@ class Settings:
         "ADMIN_PHONE_ALLOWLIST",
         "" if IS_VERCEL_DEPLOYMENT else "9000000001",
     )
+    ADMIN_EMAIL_ALLOWLIST: str = os.getenv("ADMIN_EMAIL_ALLOWLIST", "").strip().lower()
 
     PUBLIC_SUPPORT_EMAIL: str = os.getenv("PUBLIC_SUPPORT_EMAIL", "support@graminhub.in").strip()
     PUBLIC_SUPPORT_PHONE: str = os.getenv("PUBLIC_SUPPORT_PHONE", "+91-6362272078").strip()
@@ -141,6 +155,10 @@ if settings.OTP_MAX_VERIFY_ATTEMPTS < 1 or settings.OTP_MAX_VERIFY_ATTEMPTS > 10
     raise RuntimeError("OTP_MAX_VERIFY_ATTEMPTS must be between 1 and 10")
 if settings.OTP_RESEND_INTERVAL_SECONDS < 0 or settings.OTP_RESEND_INTERVAL_SECONDS > 300:
     raise RuntimeError("OTP_RESEND_INTERVAL_SECONDS must be between 0 and 300")
+if settings.EMAIL_OTP_DELIVERY_MODE not in {"console", "resend", "smtp"}:
+    raise RuntimeError("EMAIL_OTP_DELIVERY_MODE must be 'console', 'resend', or 'smtp'")
+if settings.SMTP_PORT < 1 or settings.SMTP_PORT > 65535:
+    raise RuntimeError("SMTP_PORT must be between 1 and 65535")
 
 if settings.APP_ENV.lower() == "production":
     insecure_secrets = {
@@ -154,6 +172,8 @@ if settings.APP_ENV.lower() == "production":
         raise RuntimeError("OTP_EXPOSE_IN_RESPONSE must be disabled in production")
     if settings.OTP_DELIVERY_MODE == "console":
         raise RuntimeError("OTP_DELIVERY_MODE=console is not allowed in production")
+    if settings.EMAIL_OTP_DELIVERY_MODE == "console":
+        raise RuntimeError("EMAIL_OTP_DELIVERY_MODE=console is not allowed in production")
     if settings.OTP_DELIVERY_MODE == "webhook" and not settings.OTP_WEBHOOK_URL:
         raise RuntimeError("OTP_WEBHOOK_URL is required for OTP webhook delivery in production")
     if not settings.CORS_ORIGINS.strip():
