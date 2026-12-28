@@ -12,7 +12,9 @@ let lastRenderedAdminRequirements = null;
 let lastRenderedSupplierLeads = null;
 let lastRenderedAdminUsers = null;
 let lastRenderedAdminSuppliers = null;
+let lastRenderedAdminPendingSuppliers = null;
 let lastRenderedAdminBookings = null;
+let lastRenderedSupplierBookings = null;
 let currentOtpStep = 1;
 let otpCodeIssued = false;
 const localizedOutputMessages = new Map();
@@ -1579,18 +1581,28 @@ function setLanguageButtonState(mode) {
   const defaultBtn = document.getElementById("langHindi");
   const englishBtn = document.getElementById("langEnglish");
   if (!defaultBtn || !englishBtn) return;
+  const isEn = mode === "english";
+  defaultBtn.classList.toggle("border-brand-200", !isEn);
+  defaultBtn.classList.toggle("bg-brand-50", !isEn);
+  defaultBtn.classList.toggle("text-brand-700", !isEn);
+  defaultBtn.classList.toggle("border-slate-300", isEn);
+  defaultBtn.classList.toggle("bg-white", isEn);
+  defaultBtn.classList.toggle("text-slate-700", isEn);
 
-  if (mode === "english") {
-    defaultBtn.className = "rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700";
-    englishBtn.className = "rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700";
-  } else {
-    defaultBtn.className = "rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700";
-    englishBtn.className = "rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700";
-  }
+  englishBtn.classList.toggle("border-brand-200", isEn);
+  englishBtn.classList.toggle("bg-brand-50", isEn);
+  englishBtn.classList.toggle("text-brand-700", isEn);
+  englishBtn.classList.toggle("border-slate-300", !isEn);
+  englishBtn.classList.toggle("bg-white", !isEn);
+  englishBtn.classList.toggle("text-slate-700", !isEn);
 }
 
 function applyLanguage(mode) {
   const normalized = mode === "english" ? "english" : "hindi";
+  const alreadyReady = document.documentElement.getAttribute("data-i18n-ready") === "1";
+  if (alreadyReady && activeLanguageMode === normalized) {
+    return;
+  }
   const texts = uiText[normalized];
   if (!texts) return;
   activeLanguageMode = normalized;
@@ -1662,11 +1674,15 @@ function applyLanguage(mode) {
   renderBuyerRequirementList();
   renderAdminUsersList();
   renderAdminSuppliersList();
+  renderAdminPendingSuppliersList();
   renderAdminBookingsList();
+  renderSupplierBookingsList();
   refreshOtpLoginBadges();
   renderAdminRequirementQueue();
   renderSupplierRequirementLeads();
   refreshLocalizedOutputMessages();
+  document.documentElement.setAttribute("data-i18n-ready", "1");
+  document.documentElement.classList.remove("gh-i18n-pending");
 }
 
 function initLanguageToggle() {
@@ -1725,6 +1741,7 @@ function initTabs() {
           clearElementOutput("supplierManageOutput");
         }
         if (currentUserRole === "admin") {
+          if (targetId === "admin-panel-config") loadSiteSettingsForAdmin();
           if (targetId === "admin-data-accounts") loadUsersForAdmin();
           if (targetId === "admin-data-suppliers") loadAllSuppliersForAdmin();
           if (targetId === "admin-data-pending") loadPendingSuppliers();
@@ -1733,6 +1750,10 @@ function initTabs() {
           if (targetId === "admin-panel-data" && lastRenderedAdminUsers === null) loadUsersForAdmin();
         }
         if (currentUserRole === "supplier" || currentUserRole === "admin") {
+          if (targetId === "supplier-panel-manage") loadMySupplierProfiles();
+          if (targetId === "supplier-manage-profiles") loadMySupplierProfiles();
+          if (targetId === "supplier-manage-services") loadMySupplierServices();
+          if (targetId === "supplier-panel-bookings") loadSupplierBookings();
           if (targetId === "supplier-panel-buyer-leads") loadSupplierRequirementLeads();
         }
       }
@@ -4117,12 +4138,36 @@ async function deleteBuyerRequirement(leadId) {
   setJSON("buyerRequirementOutput", out);
 }
 
+function renderSupplierBookingsList() {
+  const wrap = document.getElementById("supplierBookingsList");
+  if (!wrap || lastRenderedSupplierBookings === null) return;
+  if (!lastRenderedSupplierBookings.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("supplier_no_bookings"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = lastRenderedSupplierBookings.map((booking) => `
+    <article class="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-bold text-slate-900">#${Number(booking.id)}</span>
+        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">${escapeHtml(booking.status || "")}</span>
+      </div>
+      <p class="mt-2 text-slate-700">${escapeHtml(booking.description || "")}</p>
+      <p class="mt-1 text-xs text-slate-500">${booking.guest_name ? `${escapeHtml(booking.guest_name)} · ` : ""}${booking.guest_phone ? `${escapeHtml(booking.guest_phone)} · ` : ""}${booking.created_at ? escapeHtml(new Date(booking.created_at).toLocaleString()) : ""}</p>
+    </article>`).join("");
+}
+
 async function loadSupplierBookings() {
   if (!requireAnyRole(["supplier", "admin"], "supplierBookings", "supplier_auth_required")) return;
   const out = await requestJSON("/api/suppliers/me/bookings");
   if (handleUnauthorizedResult(out, "supplierBookings")) return;
-  if (out.status === 200 && Array.isArray(out.data) && out.data.length === 0) {
-    setLocalizedText("supplierBookings", "supplier_no_bookings");
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedSupplierBookings = out.data;
+    renderSupplierBookingsList();
+    setLocalizedText(
+      "supplierBookings",
+      out.data.length ? "result_count" : "supplier_no_bookings",
+      { count: out.data.length },
+    );
     return;
   }
   setJSON("supplierBookings", out);
@@ -4331,6 +4376,7 @@ async function deleteSupplierServiceById() {
   const out = await requestJSON(`/api/suppliers/services/${serviceId}`, { method: "DELETE" });
   if (handleUnauthorizedResult(out, "supplierManageOutput")) return;
   if (out.status === 200) {
+    await loadMySupplierServices();
     setLocalizedText("supplierManageOutput", "supplier_item_deleted", { serviceId });
     return;
   }
@@ -4347,6 +4393,10 @@ async function approveSupplier() {
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}/approve`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) {
+    if (lastRenderedAdminPendingSuppliers !== null) await loadPendingSuppliers();
+    if (lastRenderedAdminSuppliers !== null) await loadAllSuppliersForAdmin();
+  }
 }
 
 async function blockSupplier() {
@@ -4359,6 +4409,7 @@ async function blockSupplier() {
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}/block`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200 && lastRenderedAdminSuppliers !== null) await loadAllSuppliersForAdmin();
 }
 
 async function unblockSupplier() {
@@ -4371,6 +4422,7 @@ async function unblockSupplier() {
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}/unblock`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200 && lastRenderedAdminSuppliers !== null) await loadAllSuppliersForAdmin();
 }
 
 async function deleteSupplierById(explicitId) {
@@ -4385,7 +4437,10 @@ async function deleteSupplierById(explicitId) {
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}`, { method: "DELETE" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
-  if (out.status === 200) await loadAllSuppliersForAdmin();
+  if (out.status === 200) {
+    if (lastRenderedAdminPendingSuppliers !== null) await loadPendingSuppliers();
+    await loadAllSuppliersForAdmin();
+  }
 }
 
 async function deleteUserById(explicitId) {
@@ -4650,7 +4705,10 @@ async function approveSupplierById(supplierId) {
   const out = await requestJSON(`/api/admin/suppliers/${Number(supplierId)}/approve`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
-  if (out.status === 200) await loadAllSuppliersForAdmin();
+  if (out.status === 200) {
+    if (lastRenderedAdminPendingSuppliers !== null) await loadPendingSuppliers();
+    await loadAllSuppliersForAdmin();
+  }
 }
 
 async function toggleAdminSupplierBlock(supplierId, shouldBlock) {
@@ -4848,11 +4906,33 @@ async function setCategoryEnabled(categoryId, isEnabled) {
   }
 }
 
+function renderAdminPendingSuppliersList() {
+  const wrap = document.getElementById("adminPendingSupplierList");
+  if (!wrap || lastRenderedAdminPendingSuppliers === null) return;
+  if (!lastRenderedAdminPendingSuppliers.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_pending_empty"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = lastRenderedAdminPendingSuppliers.map((sup) => `
+    <article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+      <div class="min-w-0">
+        <p class="font-bold text-slate-900">#${Number(sup.id)} · ${escapeHtml(sup.business_name || "")}</p>
+        <p class="mt-1 text-xs text-slate-600">${escapeHtml(sup.phone || "-")} · ${escapeHtml(sup.address || "-")}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="approveSupplierById(${Number(sup.id)})" class="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-900">${escapeHtml(t("admin_approve_btn"))}</button>
+        <button type="button" onclick="deleteSupplierById(${Number(sup.id)})" class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">${escapeHtml(t("admin_delete_btn"))}</button>
+      </div>
+    </article>`).join("");
+}
+
 async function loadPendingSuppliers() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const out = await requestJSON("/api/admin/pending-suppliers");
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminPendingSuppliers = out.data;
+    renderAdminPendingSuppliersList();
     if (out.data.length === 0) {
       setLocalizedText("adminOutput", "admin_pending_empty");
       return;
@@ -4921,6 +5001,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadCategories();
   await loadSupplierSetupProfile();
   await loadHomeCategoryItems();
+  if (currentUser && currentUser.role === "user" && document.getElementById("buyerRequirementList")) {
+    await loadMyBuyerRequirements();
+  }
 
   if (document.getElementById("supplierCards")) {
     const uiMode = document.body?.dataset?.uiMode || "v1";

@@ -115,8 +115,9 @@
             <h3 data-ui-i18n="supplier_incoming_title" class="font-display text-lg font-bold text-slate-900">आने वाली बुकिंग रिक्वेस्ट</h3>
             <p data-ui-i18n="supplier_incoming_desc" class="text-sm text-slate-600">खरीदारों की नई बुकिंग रिक्वेस्ट यहां देखें।</p>
           </div>
-          <button onclick="loadSupplierBookings()" class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-black"><span data-ui-i18n="supplier_refresh_btn">रिफ्रेश</span></button>
+          <button type="button" onclick="loadSupplierBookings()" class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-black"><span data-ui-i18n="supplier_refresh_btn">रिफ्रेश</span></button>
         </div>
+        <div id="supplierBookingsList" class="mt-3 grid gap-3" aria-live="polite"></div>
         <pre id="supplierBookings" data-ui-i18n="result_waiting" class="gh-status-pre mt-3 hidden rounded-xl p-4 text-xs" aria-live="polite"></pre>
       </article>
     </section>

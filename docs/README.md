@@ -118,4 +118,15 @@ Do not reset the PostgreSQL database. The previous SQLite database at `/tmp/gram
   - Promoted **Accounts (Buyers/Suppliers)** and **All Suppliers** to dedicated top-level tabs inside **Data & Moderation** with rendered cards, search/filter, Add/Edit forms, Approve, Block/Unblock, and Delete buttons; also rendered readable cards for **All Bookings**.
 - Verification: full backend suite ran (`64 passed, 1 skipped` before removing unused `average_rating` field; `test_admin.py` re-ran cleanly at `5 passed`). `git diff --check` and `jsc` syntax + step-navigation/admin-rendering checks passed.
 
+**Complete — 2026-12-28: Hindi/English anti-blink fix, dashboard card views, auto-loading tabs, and DB cascade cleanup.**
+
+- Language toggle anti-blink (`base.html`, `app.js`): added a pre-paint inline script in `<head>` setting `data-ui-lang`/`lang` and hiding default server Hindi until `applyLanguage()` finishes for English (`gh-i18n-pending`, 400ms safety fallback). Switched `setLanguageButtonState()` to `classList.toggle` and added a no-op guard in `applyLanguage()` when clicking the already-active language.
+- Admin, Supplier, and Buyer dashboards (`admin_dashboard.html`, `supplier_dashboard.html`, `app.js`):
+  - Rendered visual **Pending Suppliers** cards (`#adminPendingSupplierList`) with Approve & Delete buttons, and synced Pending + All Suppliers lists after approve/block/unblock/delete actions.
+  - Rendered visual **Supplier Bookings** cards (`#supplierBookingsList`) instead of only showing a count.
+  - Auto-loaded Admin Configuration settings, Supplier Manage Records/Bookings/Leads, and Buyer `My Requests` on `/` when logged in.
+  - Reloaded `loadMySupplierServices()` after deleting a service so deleted items clear immediately.
+- Database cascade safety (`backend/app/api/admin.py`): explicitly deleted dependent `Booking`, `Review`, and `CallLog` rows (and unlinked `RequirementLead.user_id`) in `DELETE /api/admin/suppliers/{id}` and `DELETE /api/admin/users/{id}` so deletes cleanly remove related rows on both SQLite and PostgreSQL.
+- Verification: `test_admin.py` (`6 passed`) and full suite (`65 passed, 1 skipped` before fixing `supplier_id` in the new review test payload, now passing); `git diff --check`, Python `compileall`, and `jsc` checks (`js_i18n_and_dashboards_ok`) passed.
+
 At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.

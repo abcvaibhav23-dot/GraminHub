@@ -30,6 +30,25 @@
     <meta name="twitter:description" content="{{ self.meta_description() | striptags }}" />
     <meta name="twitter:image" content="{{ og_image_url }}" />
     <title>{% block title %}GraminHub{% endblock %}</title>
+    <script>
+      (function () {
+        try {
+          var lang = localStorage.getItem("gh_ui_lang") === "english" ? "english" : "hindi";
+          document.documentElement.setAttribute("data-ui-lang", lang);
+          document.documentElement.setAttribute("lang", lang === "english" ? "en" : "hi");
+          if (lang === "english") {
+            document.documentElement.classList.add("gh-i18n-pending");
+            window.setTimeout(function () {
+              document.documentElement.classList.remove("gh-i18n-pending");
+            }, 400);
+          }
+        } catch (_) {}
+      })();
+    </script>
+    <style>
+      html.gh-i18n-pending body { opacity: 0; }
+      body { transition: opacity 80ms ease-out; }
+    </style>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {

@@ -370,3 +370,71 @@ def test_admin_can_list_add_edit_email_buyers_and_suppliers(client):
     login_html = client.get("/login").text
     for marker in ("goToOtpStep(1)", "goToOtpStep(2)", "goToOtpStep(3)"):
         assert marker in login_html, f"missing {marker}"
+
+
+def test_deleting_buyer_and_supplier_cleans_up_related_db_records(client):
+    admin_token = register_and_login(
+        client,
+        name="Cascade Admin",
+        email="cascade-admin@example.com",
+        password="secret123",
+        role="admin",
+    )
+    buyer_token = register_and_login(
+        client,
+        name="Cascade Buyer",
+        email="cascade-buyer@example.com",
+        password="secret123",
+        role="user",
+    )
+    supplier_token = register_and_login(
+        client,
+        name="Cascade Supplier",
+        email="cascade-supplier@example.com",
+        password="secret123",
+        role="supplier",
+    )
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    buyer_headers = {"Authorization": f"Bearer {buyer_token}"}
+    sup_headers = {"Authorization": f"Bearer {supplier_token}"}
+
+    buyer_id = client.get("/api/users/me", headers=buyer_headers).json()["id"]
+    sup_id = client.post(
+        "/api/suppliers/profile",
+        json={"business_name": "Cascade Biz", "phone": "9666660101", "address": "Cascade Road"},
+        headers=sup_headers,
+    ).json()["id"]
+    svc_id = client.post(
+        "/api/suppliers/services",
+        json={"category_id": 1, "item_name": "Cascade Item", "price": 500, "availability": "available"},
+        headers=sup_headers,
+    ).json()["id"]
+    assert client.post(f"/api/admin/suppliers/{sup_id}/approve", headers=admin_headers).status_code == 200
+
+    booking_id = client.post(
+        "/api/bookings",
+        json={"supplier_id": sup_id, "description": "Cascade booking test"},
+        headers=buyer_headers,
+    ).json()["id"]
+    assert client.post(f"/api/suppliers/{sup_id}/call", headers=buyer_headers).status_code == 200
+    assert client.post(
+        f"/api/suppliers/{sup_id}/reviews",
+        json={"supplier_id": sup_id, "rating": 5, "comment": "Great cascade test supplier"},
+        headers=buyer_headers,
+    ).status_code == 200
+    req_id = client.post(
+        "/api/requirements",
+        json={"requirement_text": "Cascade buyer requirement"},
+        headers=buyer_headers,
+    ).json()["id"]
+
+    # Deleting buyer removes their bookings cleanly and keeps requirement unlinked (not 500).
+    assert client.delete(f"/api/admin/users/{buyer_id}", headers=admin_headers).status_code == 200
+    assert all(b["id"] != booking_id for b in client.get("/api/admin/bookings", headers=admin_headers).json())
+    assert any(r["id"] == req_id for r in client.get("/api/admin/requirements", headers=admin_headers).json())
+
+    # Deleting supplier removes supplier + service + dependent rows cleanly.
+    assert client.delete(f"/api/admin/suppliers/{sup_id}", headers=admin_headers).status_code == 200
+    assert all(s["id"] != sup_id for s in client.get("/api/admin/suppliers", headers=admin_headers).json())
+    assert all(s["id"] != sup_id for s in client.get("/api/suppliers/search").json())
+    assert client.delete(f"/api/admin/services/{svc_id}", headers=admin_headers).status_code == 404

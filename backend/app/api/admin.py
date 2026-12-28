@@ -13,8 +13,10 @@ from app.core.config import get_db
 from app.core.exceptions import ConflictError
 from app.core.security import require_roles
 from app.models.booking import Booking
+from app.models.call_log import CallLog
 from app.models.category import Category
 from app.models.requirement import RequirementLead
+from app.models.review import Review
 from app.models.supplier import Supplier
 from app.models.user import User
 from app.schemas.booking_schema import BookingOut
@@ -419,6 +421,9 @@ def delete_supplier(
 ) -> MessageResponse:
     supplier = _get_supplier_or_404(db, supplier_id)
 
+    db.query(Booking).filter(Booking.supplier_id == supplier.id).delete(synchronize_session=False)
+    db.query(Review).filter(Review.supplier_id == supplier.id).delete(synchronize_session=False)
+    db.query(CallLog).filter(CallLog.supplier_id == supplier.id).delete(synchronize_session=False)
     db.delete(supplier)
     db.commit()
     logger.info("Supplier deleted: supplier_id=%s", supplier_id)
@@ -437,6 +442,17 @@ def delete_user(
     user = _get_user_or_404(db, user_id)
 
     suppliers = db.query(Supplier).filter(Supplier.user_id == user.id).all()
+    supplier_ids = [s.id for s in suppliers]
+    if supplier_ids:
+        db.query(Booking).filter(Booking.supplier_id.in_(supplier_ids)).delete(synchronize_session=False)
+        db.query(Review).filter(Review.supplier_id.in_(supplier_ids)).delete(synchronize_session=False)
+        db.query(CallLog).filter(CallLog.supplier_id.in_(supplier_ids)).delete(synchronize_session=False)
+    db.query(Booking).filter(Booking.user_id == user.id).delete(synchronize_session=False)
+    db.query(Review).filter(Review.user_id == user.id).delete(synchronize_session=False)
+    db.query(CallLog).filter(CallLog.user_id == user.id).delete(synchronize_session=False)
+    db.query(RequirementLead).filter(RequirementLead.user_id == user.id).update(
+        {RequirementLead.user_id: None}, synchronize_session=False
+    )
     for supplier in suppliers:
         db.delete(supplier)
 
