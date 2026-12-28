@@ -16,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import inspect, text
 
 from app.api import admin, admin_analytics, auth, bookings, public, requirements, suppliers, users
-from app.core.config import Base, engine, settings, SessionLocal
+from app.core.config import Base, IS_VERCEL_DEPLOYMENT, engine, settings, SessionLocal
 from app.core.exceptions import ServiceError
 from app.core.logging_config import setup_logging
 from app.core.request_context import set_request_id
@@ -125,6 +125,29 @@ def on_startup() -> None:
         logger.info("DB bootstrap mode is migrations; skipping runtime schema changes and seeding")
         return
 
+    # On Vercel serverless cold starts, skip redundant DDL/seeding when all model
+    # tables already exist, and serialize table creation with a transaction-scoped
+    # PostgreSQL advisory lock (safe with pooled Neon connections) to prevent
+    # concurrent UniqueViolation races on pg_type_typname_nsp_index.
+    if engine.dialect.name == "postgresql":
+        expected_tables = set(Base.metadata.tables.keys())
+        existing_tables = set(inspect(engine).get_table_names())
+        if IS_VERCEL_DEPLOYMENT and expected_tables.issubset(existing_tables):
+            logger.info("Vercel DB schema already present; skipping runtime bootstrap")
+            return
+        with engine.begin() as lock_conn:
+            lock_conn.execute(text("SELECT pg_advisory_xact_lock(781234561)"))
+            Base.metadata.create_all(bind=lock_conn)
+        if IS_VERCEL_DEPLOYMENT:
+            logger.info("Vercel DB tables ensured; skipping ad-hoc runtime DDL")
+            return
+        _run_runtime_bootstrap()
+        return
+
+    _run_runtime_bootstrap()
+
+
+def _run_runtime_bootstrap() -> None:
     Base.metadata.create_all(bind=engine)
     inspector = inspect(engine)
 

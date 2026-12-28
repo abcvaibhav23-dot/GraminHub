@@ -196,7 +196,10 @@ except OSError:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 connect_args = {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(settings.DATABASE_URL, connect_args=connect_args, future=True)
+engine_kwargs = {"connect_args": connect_args, "future": True}
+if not settings.DATABASE_URL.startswith("sqlite"):
+    engine_kwargs["pool_pre_ping"] = True
+engine = create_engine(settings.DATABASE_URL, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 Base = declarative_base()
 

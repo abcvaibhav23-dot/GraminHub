@@ -6,7 +6,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from app.core.config import LOG_DIR
+from app.core.config import IS_VERCEL_DEPLOYMENT, LOG_DIR
 from app.core.request_context import get_request_id
 
 
@@ -43,6 +43,9 @@ def setup_logging() -> None:
     root.setLevel(logging.INFO)
     root.handlers.clear()
     root.addHandler(console)
+
+    if IS_VERCEL_DEPLOYMENT:
+        return
 
     try:
         log_file: Path = LOG_DIR / "app.log"

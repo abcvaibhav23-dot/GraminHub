@@ -91,4 +91,19 @@ Do not reset the PostgreSQL database. The previous SQLite database at `/tmp/gram
 - Noted gap (intentionally unchanged to preserve privacy default): `enable_supplier_to_user_contact` is not seeded in `site_setting_service.py`, so supplier views always hide buyer phone numbers until that setting is wired into admin site settings.
 - Verification: `test_requirements.py`, `test_config.py`, and `test_auth.py` passed (`35 passed`); `git diff --check` and `jsc` syntax check passed.
 
+**Complete — 2026-12-28: Vercel cold-start, pooling, and latency fixes.**
+
+- Diagnosed Vercel project `gramin-hub` deployments/logs via the Vercel MCP server:
+  - Production was still on commit `36a78a7` (`e4e8ce6` was Preview only) and lacked `ADMIN_EMAIL_ALLOWLIST` in Vercel env vars; added `ADMIN_EMAIL_ALLOWLIST` to both Production and Preview.
+  - Concurrent cold starts hit `psycopg2.errors.UniqueViolation` (`pg_type_typname_nsp_index` for `email_otp_challenges`) when running `Base.metadata.create_all()` in `runtime` mode.
+  - `GET /api/public/site-settings` took ~2.4s because it called `seed_site_settings(db)` (6 SELECTs + COMMIT) on every request.
+  - Read-only serverless filesystem logged `File logging disabled` on every cold start.
+- Fixes:
+  - `backend/app/main.py`: on PostgreSQL runtime bootstrap, skip redundant DDL/seeding on Vercel when all model tables exist, and serialize `Base.metadata.create_all(bind=lock_conn)` under a transaction-scoped `pg_advisory_xact_lock(781234561)` (PgBouncer/Neon-pooler safe).
+  - `backend/app/core/config.py`: enabled `pool_pre_ping=True` for non-SQLite engines.
+  - `backend/app/api/public.py`: removed per-request `seed_site_settings(db)` call from `GET /api/public/site-settings` (service already falls back to defaults).
+  - `backend/app/core/logging_config.py`: skipped file handler creation when `IS_VERCEL_DEPLOYMENT` is true.
+- Remaining external secret configuration:
+  - Email OTP delivery env vars are still missing in Vercel (`POST /api/auth/otp/email/request` returns `503`). Configure either free Gmail SMTP (`EMAIL_OTP_DELIVERY_MODE=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USE_SSL=0`, `SMTP_USERNAME`, `SMTP_PASSWORD`) or Resend (`EMAIL_OTP_DELIVERY_MODE=resend`, `RESEND_API_KEY`, verified `OTP_FROM_EMAIL`) directly in Vercel Environment Variables and redeploy.
+
 At the end of each task, update this section with the final database state, completed workflows, test results, and remaining limitations. Never include OTPs, passwords, secrets, or real user contact details.
