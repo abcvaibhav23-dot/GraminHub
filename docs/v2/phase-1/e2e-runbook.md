@@ -7,7 +7,7 @@ This repo includes two E2E scripts:
 ## Prerequisites
 
 - Docker Desktop / Docker daemon running
-- Backend reachable at `http://localhost:8000`
+- Backend reachable at `http://localhost:8001`
 - Demo OTP exposure enabled for local E2E:
   - `OTP_EXPOSE_IN_RESPONSE=1`
   - Do **not** use this setting in production.
@@ -19,11 +19,10 @@ From repo root:
 ```bash
 cd GraminHub
 docker compose up -d db backend
-curl -fsS http://localhost:8000/health
-make demo-ready
-make e2e
-make e2e-v2
+curl -fsS http://localhost:8001/health
 ```
+
+E2E scripts write records. Run them only after pointing the backend at a disposable PostgreSQL database. Never seed or reset the persistent database for E2E.
 
 ## Notes for Production
 

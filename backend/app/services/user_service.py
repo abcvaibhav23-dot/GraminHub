@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import logging
+import secrets
+from typing import Optional
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflictError, ForbiddenError
+from app.core.exceptions import ConflictError, ForbiddenError, ValidationError
 from app.core.security import hash_password
 from app.models.user import User
 from app.schemas.user_schema import UserCreate, UserUpdate
@@ -50,22 +52,28 @@ def update_user_profile(db: Session, current_user: User, payload: UserUpdate) ->
         current_user.name = payload.name
 
     if payload.email is not None:
-        email = payload.email.lower()
+        email = payload.email.strip().lower()
         existing = db.query(User).filter(User.email == email, User.id != current_user.id).first()
         if existing:
             raise ConflictError("Email already exists")
         current_user.email = email
 
     if payload.phone is not None:
-        normalized_phone = normalize_phone(payload.phone)
-        existing_phone = (
-            db.query(User)
-            .filter(User.phone == normalized_phone, User.id != current_user.id)
-            .first()
-        )
-        if existing_phone:
-            raise ConflictError("Phone already exists")
-        current_user.phone = normalized_phone
+        raw_phone = payload.phone.strip()
+        if not raw_phone:
+            current_user.phone = None
+        else:
+            normalized_phone = normalize_phone(raw_phone)
+            if len(normalized_phone) < 7:
+                raise ValidationError("Invalid phone number")
+            existing_phone = (
+                db.query(User)
+                .filter(User.phone == normalized_phone, User.id != current_user.id)
+                .first()
+            )
+            if existing_phone:
+                raise ConflictError("Phone already exists")
+            current_user.phone = normalized_phone
 
     if payload.password is not None:
         current_user.password_hash = hash_password(payload.password)
@@ -115,7 +123,7 @@ def get_or_create_phone_role_user(
     *,
     phone: str,
     role: str,
-    name: str | None = None,
+    name: Optional[str] = None,
 ) -> User:
     normalized_role = (role or "").strip().lower()
     safe_role = normalized_role if normalized_role in OTP_LOGIN_ROLES else "user"
@@ -175,4 +183,42 @@ def get_or_create_phone_role_user(
     db.commit()
     db.refresh(user)
     logger.info("OTP user auto-created user_id=%s role=%s phone=%s", user.id, safe_role, normalized_phone)
+    return user
+
+
+def get_or_create_email_role_user(
+    db: Session,
+    *,
+    email: str,
+    role: str,
+    name: Optional[str] = None,
+) -> User:
+    normalized_email = email.strip().lower()
+    normalized_role = (role or "").strip().lower()
+    safe_role = normalized_role if normalized_role in OTP_LOGIN_ROLES else "user"
+
+    user = db.query(User).filter(User.email == normalized_email).first()
+    if user:
+        if user.role != safe_role:
+            raise ConflictError(
+                f"Email is already registered as {user.role}. Please log in with the same role."
+            )
+        if name and name.strip():
+            user.name = name.strip()
+            db.commit()
+            db.refresh(user)
+        return user
+
+    display_name = (name or "").strip() or normalized_email.split("@", maxsplit=1)[0]
+    user = User(
+        name=display_name,
+        email=normalized_email,
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        role=safe_role,
+        blocked=False,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    logger.info("Email OTP user auto-created user_id=%s role=%s", user.id, safe_role)
     return user

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
+from enum import Enum
 
 
-class BookingState(StrEnum):
+class BookingState(str, Enum):
     CREATED = "CREATED"
     PENDING_SUPPLIER_APPROVAL = "PENDING_SUPPLIER_APPROVAL"
     ACCEPTED = "ACCEPTED"
@@ -16,7 +16,7 @@ class BookingState(StrEnum):
     RESOLVED = "RESOLVED"
 
 
-class BookingAction(StrEnum):
+class BookingAction(str, Enum):
     CREATE = "CREATE"
     SUBMIT = "SUBMIT"
     ACCEPT = "ACCEPT"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -27,7 +28,7 @@ class V2Supplier(Base):
     address: Mapped[str] = mapped_column(String(300), nullable=False)
 
     status: Mapped[str] = mapped_column(String(40), nullable=False, default=SupplierStatus.REGISTERED.value)
-    reviewer_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reviewer_user_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     status_updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
@@ -50,8 +51,8 @@ class V2SupplierDocument(Base):
     file_url: Mapped[str] = mapped_column(String(500), nullable=False)
 
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="SUBMITTED")
-    reviewed_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reviewed_by_user_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
     supplier = relationship("V2Supplier", back_populates="documents")

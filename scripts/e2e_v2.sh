@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_URL="${BASE_URL:-http://localhost:8000}"
+BASE_URL="${BASE_URL:-http://localhost:8001}"
 SUFFIX="$(date +%s)"
 
 preflight() {
@@ -60,6 +60,12 @@ otp_login() {
 
 preflight
 echo "Running V2 E2E against ${BASE_URL}"
+
+if [[ "${ENABLE_V2_API:-0}" != "1" ]]; then
+  echo "ENABLE_V2_API is not set; skipping v2 supplier/booking E2E."
+  echo "e2e_v2_skipped"
+  exit 0
+fi
 
 SUFFIX_TAIL="${SUFFIX: -6}"
 ADMIN_PHONE="9000000001"

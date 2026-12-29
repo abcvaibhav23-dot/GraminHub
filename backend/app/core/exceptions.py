@@ -41,3 +41,8 @@ class ConflictError(ServiceError):
 class TooManyRequestsError(ServiceError):
     def __init__(self, message: str):
         super().__init__(message=message, status_code=429)
+
+
+class ServiceUnavailableError(ServiceError):
+    def __init__(self, message: str):
+        super().__init__(message=message, status_code=503)

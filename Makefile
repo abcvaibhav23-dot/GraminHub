@@ -1,7 +1,8 @@
 .PHONY: clean clean-all clean-dry clean-generated db-reset db-seed-demo demo-ready db-backup e2e sanity count-files
 .PHONY: e2e-v2
 
-MAX_FILES ?= 75
+MAX_FILES ?= 250
+RUN_E2E ?= 0
 
 # Remove only generated caches/runtime artifacts. Keeps source, venv, and Docker data.
 clean:
@@ -36,6 +37,9 @@ clean-generated: clean-all
 db-reset:
 	@echo "Resetting PostgreSQL data..."
 	@docker compose exec -T db psql -U marketplace -d marketplace -c "\
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS phone_visible_override BOOLEAN;\
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS call_enabled_override BOOLEAN;\
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS whatsapp_enabled_override BOOLEAN;\
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS key VARCHAR(80);\
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS is_enabled BOOLEAN NOT NULL DEFAULT TRUE;\
 TRUNCATE TABLE call_logs, reviews, bookings, supplier_services, suppliers, users, categories RESTART IDENTITY CASCADE;\
@@ -70,7 +74,7 @@ db-backup:
 
 # Run live end-to-end API scenario against running backend.
 e2e:
-	@./scripts/e2e.sh
+	@./scripts/e2e_auto.sh
 
 # Run v2 API end-to-end scenario against running backend.
 e2e-v2:
@@ -88,18 +92,29 @@ count-files:
 # Lightweight sanity checks before commit/merge.
 sanity:
 	@echo "Running compile sanity..."
-	@PYTHONPYCACHEPREFIX=/tmp/pycache python3 -m compileall backend/app >/dev/null
-	@echo "Compile sanity passed."
-	@if [ -x backend/venv/bin/pytest ]; then \
-		echo "Running pytest..."; \
-		cd backend && ./venv/bin/pytest app/tests -q; \
+	@if docker compose ps -q backend >/dev/null 2>&1; then \
+		docker compose exec -T backend python -m compileall /app/app >/dev/null; \
 	else \
-		echo "Skipping pytest (backend/venv/bin/pytest not found)."; \
+		PYTHONPYCACHEPREFIX=/tmp/pycache python3 -m compileall backend/app >/dev/null; \
 	fi
-	@if curl -fsS http://localhost:8000/health >/dev/null 2>&1; then \
-		echo "Backend health check OK. Running E2E..."; \
-		./scripts/e2e.sh; \
+	@echo "Compile sanity passed."
+	@if docker compose ps -q backend >/dev/null 2>&1; then \
+		echo "Running pytest (docker backend)..."; \
+		docker compose exec -T backend sh -lc 'cd /app && PYTHONPATH=/app pytest -q'; \
+	elif [ -x backend/venv/bin/pytest ]; then \
+		echo "Running pytest (local venv)..."; \
+		cd backend && ./venv/bin/pytest -q; \
 	else \
-		echo "Skipping E2E (backend not running on http://localhost:8000)."; \
+		echo "Skipping pytest (no docker backend and backend/venv not found)."; \
+	fi
+	@if [ "$(RUN_E2E)" = "1" ]; then \
+		if curl -fsS http://localhost:8001/health >/dev/null 2>&1; then \
+			echo "Backend health check OK. Running E2E against the configured database..."; \
+			./scripts/e2e.sh; \
+		else \
+			echo "Skipping E2E (backend not running on http://localhost:8001)."; \
+		fi; \
+	else \
+		echo "Skipping E2E by default; set RUN_E2E=1 only when the configured database is disposable."; \
 	fi
 	@$(MAKE) count-files

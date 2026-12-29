@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_db
 from app.schemas.site_setting_schema import SiteSettingsOut
-from app.services.site_setting_service import get_site_settings, seed_site_settings
+from app.services.site_setting_service import get_site_settings
 
 
 router = APIRouter(prefix="/api/public", tags=["public"])
@@ -14,7 +14,6 @@ router = APIRouter(prefix="/api/public", tags=["public"])
 
 @router.get("/site-settings", response_model=SiteSettingsOut)
 def get_public_site_settings(db: Session = Depends(get_db)) -> SiteSettingsOut:
-    seed_site_settings(db)
     data = get_site_settings(db)
     return SiteSettingsOut(
         show_supplier_phone=data["show_supplier_phone"],

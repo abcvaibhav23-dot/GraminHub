@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -22,7 +23,7 @@ class SupplierOut(BaseModel):
     phone: str
     address: str
     status: SupplierStatus
-    reviewer_user_id: int | None
+    reviewer_user_id: Optional[int]
     status_updated_at: datetime
     created_at: datetime
 
@@ -40,8 +41,8 @@ class SupplierDocumentOut(BaseModel):
     doc_type: str
     file_url: str
     status: str
-    reviewed_by_user_id: int | None
-    reviewed_at: datetime | None
+    reviewed_by_user_id: Optional[int]
+    reviewed_at: Optional[datetime]
     created_at: datetime
 
     model_config = {"from_attributes": True}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import DateTime, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
@@ -26,6 +27,6 @@ class OtpChallenge(Base):
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
-    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    consumed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    requested_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_attempt_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    requested_ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

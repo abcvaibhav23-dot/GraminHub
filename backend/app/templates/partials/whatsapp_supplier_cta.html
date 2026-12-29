@@ -1,0 +1,87 @@
+{% set wa_url = supplier_whatsapp_register_url | default('', true) %}
+{% set wa_available = wa_url | length > 0 %}
+{% set support_phone_val = public_support_phone | default('', true) %}
+{% set support_email_val = public_support_email | default('', true) %}
+<article class="gh-wa-cta-card flex h-full flex-col justify-between rounded-3xl p-5 sm:p-7" data-gh-wa-register-card>
+  <div>
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="gh-wa-kicker inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold">
+        <span aria-hidden="true">💬</span>
+        <span data-ui-i18n="wa_reg_kicker">फॉर्म भरना नहीं आता? कोई बात नहीं!</span>
+      </span>
+      <span class="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-emerald-900 shadow-sm" data-ui-i18n="wa_reg_badge">विकल्प 2 · आसान तरीका</span>
+    </div>
+
+    <h3 data-ui-i18n="wa_reg_title" class="font-display mt-4 text-2xl font-extrabold leading-snug text-slate-900 sm:text-3xl">WhatsApp पर अपनी दुकान जोड़ें</h3>
+    <p data-ui-i18n="wa_reg_desc" class="mt-2.5 text-sm leading-6 text-slate-700 sm:text-base">बस अपनी दुकान का नाम, गांव और सामान की जानकारी WhatsApp पर भेजें। हमारी टीम आपकी दुकान GraminHub पर जोड़ने में मदद करेगी।</p>
+
+    <div class="mt-4 rounded-2xl border border-emerald-200/80 bg-white/90 p-3.5 text-xs leading-5 text-slate-700 sm:text-sm">
+      <p class="font-bold text-emerald-900" data-ui-i18n="wa_reg_steps_title">क्या भेजना है?</p>
+      <ul class="mt-1.5 grid gap-1 text-slate-700">
+        <li class="flex items-center gap-2"><span class="text-emerald-700" aria-hidden="true">✓</span><span data-ui-i18n="wa_reg_step_shop">दुकान का नाम</span></li>
+        <li class="flex items-center gap-2"><span class="text-emerald-700" aria-hidden="true">✓</span><span data-ui-i18n="wa_reg_step_village">गांव / कस्बा</span></li>
+        <li class="flex items-center gap-2"><span class="text-emerald-700" aria-hidden="true">✓</span><span data-ui-i18n="wa_reg_step_items">क्या सामान / सेवाएं उपलब्ध हैं</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="mt-5 space-y-3">
+    <a
+      href="{{ wa_url if wa_available else '#wa-fallback' }}"
+      {% if wa_available %}target="_blank" rel="noopener noreferrer"{% endif %}
+      data-gh-wa-register-btn
+      aria-disabled="{{ 'false' if wa_available else 'true' }}"
+      class="gh-wa-primary-btn {% if not wa_available %}hidden{% endif %} flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl px-5 py-3 text-center text-base font-extrabold text-white shadow-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+    >
+      <span class="gh-wa-icon-badge flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white shadow-sm" aria-hidden="true">
+        <svg viewBox="0 0 32 32" class="h-5 w-5" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+          <path d="M16.004 3C8.833 3 3 8.832 3 16c0 2.297.603 4.541 1.747 6.517L3 29l6.652-1.718A12.94 12.94 0 0 0 16.004 29C23.174 29 29 23.168 29 16S23.174 3 16.004 3Z" fill="#25D366"/>
+          <path d="M23.12 19.727c-.298-.149-1.766-.872-2.04-.972-.274-.1-.473-.149-.672.149-.2.298-.772.972-.946 1.171-.174.199-.349.224-.647.075-.299-.149-1.261-.465-2.402-1.482-.888-.792-1.488-1.77-1.662-2.069-.174-.298-.018-.46.131-.608.134-.134.299-.349.448-.523.149-.174.199-.298.299-.498.099-.199.05-.373-.025-.523-.075-.149-.672-1.62-.921-2.218-.243-.583-.489-.504-.672-.513-.174-.008-.373-.01-.572-.01-.199 0-.523.075-.797.373-.274.298-1.045 1.021-1.045 2.49 0 1.47 1.07 2.89 1.219 3.089.149.199 2.106 3.215 5.102 4.508.713.308 1.27.492 1.703.63.715.228 1.366.196 1.881.119.574-.086 1.766-.722 2.015-1.419.249-.697.249-1.294.174-1.419-.075-.124-.274-.199-.573-.348Z" fill="#FFFFFF"/>
+        </svg>
+      </span>
+      <span data-ui-i18n="wa_reg_btn">WhatsApp पर दुकान जोड़ें</span>
+    </a>
+
+    <div data-gh-wa-register-unavailable class="{% if wa_available %}hidden{% endif %} rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-sm font-semibold text-amber-950">
+      <p data-ui-i18n="wa_reg_unavailable_notice">अभी आधिकारिक WhatsApp नंबर उपलब्ध नहीं है। कृपया नीचे दिए गए माध्यम से संपर्क करें या ऊपर ऑनलाइन रजिस्ट्रेशन करें।</p>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 text-xs text-slate-700 sm:text-sm" data-gh-wa-register-fallback>
+      <p class="font-bold text-slate-900" data-ui-i18n="wa_reg_fallback_title">WhatsApp उपलब्ध नहीं है?</p>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <a
+          href="{{ 'tel:' ~ support_phone_val if support_phone_val else '#' }}"
+          data-gh-wa-fallback-call
+          class="{% if not support_phone_val %}hidden{% endif %} inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-100 sm:text-sm"
+        >
+          <span aria-hidden="true">📞</span>
+          <span data-ui-i18n="wa_reg_fallback_call">कॉल करें</span>
+          <span data-gh-wa-fallback-phone-text class="font-semibold text-slate-600">{{ support_phone_val }}</span>
+        </a>
+        <a
+          href="{{ 'mailto:' ~ support_email_val if support_email_val else '#' }}"
+          data-gh-wa-fallback-email
+          class="{% if not support_email_val %}hidden{% endif %} inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-100 sm:text-sm"
+        >
+          <span aria-hidden="true">✉️</span>
+          <span data-ui-i18n="wa_reg_fallback_email">ईमेल करें</span>
+        </a>
+        <button
+          type="button"
+          onclick="copySupplierWhatsappMessage(this)"
+          data-gh-wa-copy-btn
+          class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100 sm:text-sm"
+        >
+          <span aria-hidden="true">📋</span>
+          <span data-ui-i18n="wa_reg_copy_msg_btn">मैसेज कॉपी करें</span>
+        </button>
+      </div>
+      <p data-gh-wa-copy-status class="mt-2 hidden text-xs font-semibold text-emerald-800" aria-live="polite"></p>
+    </div>
+
+    <p class="flex items-start gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3 py-2.5 text-xs leading-5 text-emerald-950">
+      <span class="mt-0.5 shrink-0" aria-hidden="true">ℹ️</span>
+      <span data-ui-i18n="wa_reg_verification_note">आवश्यक जानकारी और वेरिफिकेशन पूरा होने के बाद ही आपकी दुकान GraminHub पर प्रकाशित की जाएगी।</span>
+    </p>
+  </div>
+</article>

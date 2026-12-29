@@ -15,14 +15,18 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import inspect, text
 
-from app.api import admin, auth, bookings, public, suppliers, users
-from app.core.config import Base, engine, settings, SessionLocal
+from app.api import admin, admin_analytics, auth, bookings, public, requirements, suppliers, users
+from app.core.config import Base, IS_VERCEL_DEPLOYMENT, engine, settings, SessionLocal
 from app.core.exceptions import ServiceError
 from app.core.logging_config import setup_logging
 from app.core.request_context import set_request_id
-from app.core.seo_keywords import SEO_KEYWORDS, SEO_META_KEYWORDS
+from app.core.seo_keywords import SEO_META_KEYWORDS
 from app.services.supplier_service import seed_default_categories, sync_supplier_id_sequence
-from app.services.site_setting_service import seed_site_settings
+from app.services.site_setting_service import (
+    SUPPLIER_WHATSAPP_REGISTER_MESSAGE,
+    build_supplier_whatsapp_register_url,
+    seed_site_settings,
+)
 from app import models  # noqa: F401 - ensures model metadata is imported
 from app.domains.bookings.router import router as v2_bookings_router
 from app.domains.suppliers.router import router as v2_suppliers_router
@@ -109,11 +113,14 @@ async def security_headers_middleware(request: Request, call_next):
 APP_DIR = Path(__file__).resolve().parent
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
-templates.env.globals["seo_keywords_cloud"] = SEO_KEYWORDS
 templates.env.globals["seo_keywords_meta"] = SEO_META_KEYWORDS
 templates.env.globals["public_support_email"] = settings.PUBLIC_SUPPORT_EMAIL
 templates.env.globals["public_support_phone"] = settings.PUBLIC_SUPPORT_PHONE
 templates.env.globals["public_support_whatsapp"] = settings.PUBLIC_SUPPORT_WHATSAPP
+templates.env.globals["supplier_whatsapp_register_message"] = SUPPLIER_WHATSAPP_REGISTER_MESSAGE
+templates.env.globals["supplier_whatsapp_register_url"] = build_supplier_whatsapp_register_url(
+    settings.PUBLIC_SUPPORT_WHATSAPP
+)
 templates.env.globals["app_env"] = settings.APP_ENV
 templates.env.globals["ui_mode"] = settings.UI_MODE
 templates.env.globals["show_demo_hints"] = settings.SHOW_DEMO_HINTS
@@ -126,6 +133,29 @@ def on_startup() -> None:
         logger.info("DB bootstrap mode is migrations; skipping runtime schema changes and seeding")
         return
 
+    # On Vercel serverless cold starts, skip redundant DDL/seeding when all model
+    # tables already exist, and serialize table creation with a transaction-scoped
+    # PostgreSQL advisory lock (safe with pooled Neon connections) to prevent
+    # concurrent UniqueViolation races on pg_type_typname_nsp_index.
+    if engine.dialect.name == "postgresql":
+        expected_tables = set(Base.metadata.tables.keys())
+        existing_tables = set(inspect(engine).get_table_names())
+        if IS_VERCEL_DEPLOYMENT and expected_tables.issubset(existing_tables):
+            logger.info("Vercel DB schema already present; skipping runtime bootstrap")
+            return
+        with engine.begin() as lock_conn:
+            lock_conn.execute(text("SELECT pg_advisory_xact_lock(781234561)"))
+            Base.metadata.create_all(bind=lock_conn)
+        if IS_VERCEL_DEPLOYMENT:
+            logger.info("Vercel DB tables ensured; skipping ad-hoc runtime DDL")
+            return
+        _run_runtime_bootstrap()
+        return
+
+    _run_runtime_bootstrap()
+
+
+def _run_runtime_bootstrap() -> None:
     Base.metadata.create_all(bind=engine)
     inspector = inspect(engine)
 
@@ -358,21 +388,31 @@ def health_check():
 
 
 @app.get("/robots.txt", include_in_schema=False)
-def robots_txt() -> PlainTextResponse:
+def robots_txt(request: Request) -> PlainTextResponse:
+    forwarded_proto = request.headers.get("x-forwarded-proto")
+    forwarded_host = request.headers.get("x-forwarded-host")
+    scheme = forwarded_proto or request.url.scheme
+    host = forwarded_host or request.url.netloc
+    public_base_url = f"{scheme}://{host}"
     content = (
         "User-agent: *\n"
         "Allow: /\n"
-        "Sitemap: https://graminhub.in/sitemap.xml\n"
+        f"Sitemap: {public_base_url}/sitemap.xml\n"
     )
     return PlainTextResponse(content=content)
 
 
 @app.get("/sitemap.xml", include_in_schema=False)
-def sitemap_xml() -> Response:
+def sitemap_xml(request: Request) -> Response:
+    forwarded_proto = request.headers.get("x-forwarded-proto")
+    forwarded_host = request.headers.get("x-forwarded-host")
+    scheme = forwarded_proto or request.url.scheme
+    host = forwarded_host or request.url.netloc
+    public_base_url = f"{scheme}://{host}"
     urls = ["/", "/login", "/register", "/supplier-dashboard", "/admin-dashboard", "/privacy"]
     lastmod = datetime.utcnow().date().isoformat()
     body = "".join(
-        f"<url><loc>https://graminhub.in{path}</loc><lastmod>{lastmod}</lastmod></url>"
+        f"<url><loc>{public_base_url}{path}</loc><lastmod>{lastmod}</lastmod></url>"
         for path in urls
     )
     xml = (
@@ -390,6 +430,8 @@ app.include_router(suppliers.router)
 app.include_router(bookings.router)
 app.include_router(public.router)
 app.include_router(admin.router)
+app.include_router(requirements.router)
+app.include_router(admin_analytics.router)
 
 # v2 (Clean Architecture) routers are mounted alongside v1 during migration.
 app.include_router(v2_suppliers_router)

@@ -44,7 +44,7 @@
         GraminHub पर Book Vehicle, Building Materials और Agriculture सेवाएं एक ही जगह मिलती हैं।
       </p>
       <div class="mt-6 flex flex-wrap items-center gap-3 text-sm">
-        <span class="rounded-full bg-white/20 px-4 py-2 font-semibold text-white"><span data-ui-i18n="home_logged_in_as">लॉगिन यूज़र:</span> <span id="currentUserName">मेहमान</span></span>
+        <span class="rounded-full bg-white/20 px-4 py-2 font-semibold text-white"><span data-ui-i18n="home_logged_in_as">लॉगिन:</span> <span id="currentUserName">मेहमान</span></span>
         <span data-ui-i18n="home_booking_mode" class="rounded-full bg-white/20 px-4 py-2 font-semibold text-white">बुकिंग: Call + WhatsApp</span>
         <span data-ui-i18n="home_verified_chip" class="rounded-full bg-amber-400/90 px-4 py-2 font-semibold text-slate-900">Verified local network</span>
       </div>
@@ -65,7 +65,7 @@
 	        </div>
         <p class="mt-3 text-xs text-slate-500">
           <span data-ui-i18n="home_booking_note_prefix">आप बिना लॉगिन भी बुकिंग कर सकते हैं (नाम + मोबाइल देकर)। लॉगिन करने पर</span>
-          <code>User</code>
+          <code data-ui-i18n="role_user">खरीदार</code>
           <span data-ui-i18n="home_booking_note_suffix">भूमिका से और बेहतर ट्रैकिंग मिलेगी।</span>
         </p>
       </div>
@@ -194,15 +194,36 @@
         लोकल टेस्ट के लिए पहले demo data seed करें, फिर login IDs उपयोग करें।
       </p>
       {% endif %}
-      <div class="mt-4 rounded-xl border border-slate-200 bg-white/80 p-3">
-        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600">SEO keyword cloud (sample)</p>
-        <div class="mt-2 flex max-h-44 flex-wrap gap-2 overflow-y-auto pr-1">
-          {% for seo_keyword in (seo_keywords_cloud | default([], true))[:96] %}
-          <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700">{{ seo_keyword }}</span>
-          {% endfor %}
-        </div>
-      </div>
     </section>
+  </div>
+</section>
+
+<section id="supplierRegistration" class="mt-8 scroll-mt-28 rounded-3xl border border-emerald-200/80 bg-white p-5 shadow-sm sm:p-8">
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p data-ui-i18n="home_supplier_network" class="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">सप्लायर नेटवर्क</p>
+      <h2 data-ui-i18n="home_supplier_cta_title" class="font-display mt-1 text-2xl font-extrabold text-slate-900">अपनी दुकान GraminHub पर जोड़ें</h2>
+      <p data-ui-i18n="home_supplier_cta_desc" class="mt-1 text-sm text-slate-600">दोनों तरीके बराबर आसान हैं — खुद ऑनलाइन जोड़ें या WhatsApp पर जानकारी भेजें।</p>
+    </div>
+    <a href="/login" data-ui-i18n="home_login_supplier" class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50">Supplier लॉगिन</a>
+  </div>
+  <div class="grid items-stretch gap-5 lg:grid-cols-2">
+    <article class="flex h-full flex-col justify-between rounded-3xl border border-brand-200 bg-gradient-to-br from-brand-700 to-teal-800 p-5 text-white sm:p-7">
+      <div>
+        <span class="inline-flex rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-extrabold text-amber-200" data-ui-i18n="self_reg_option_badge">विकल्प 1 · खुद रजिस्टर करें</span>
+        <h3 data-ui-i18n="self_reg_home_title" class="font-display mt-4 text-2xl font-extrabold leading-snug">मोबाइल OTP से दुकान जोड़ें</h3>
+        <p data-ui-i18n="self_reg_home_desc" class="mt-2 text-sm leading-6 text-emerald-50">तस्वीर वाले विकल्प चुनें, अपनी दुकान का नाम और गांव भरें — कुछ ही मिनटों में पूरा करें।</p>
+      </div>
+      <div class="mt-5">
+        <a href="/register" class="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-amber-400 px-5 py-3 text-base font-extrabold text-slate-950 hover:bg-amber-300">
+          <span data-ui-i18n="footer_register_supplier">सप्लायर के रूप में रजिस्टर करें</span>
+        </a>
+      </div>
+    </article>
+    {% include "partials/whatsapp_supplier_cta.html" %}
+  </div>
+  <div class="mt-5">
+    {% include "partials/whatsapp_marketing_benefit.html" %}
   </div>
 </section>
 
@@ -210,7 +231,7 @@
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
       <h3 data-ui-i18n="home_disclaimer_title" class="font-display text-lg font-bold text-amber-900">Important Disclaimer</h3>
-      <p data-ui-i18n="home_disclaimer_desc" class="mt-1 text-sm text-slate-700">User, Buyer और Supplier सभी के लिए safety और fraud-control disclaimers लागू हैं।</p>
+      <p data-ui-i18n="home_disclaimer_desc" class="mt-1 text-sm text-slate-700">खरीदार, सप्लायर और एडमिन सभी के लिए सुरक्षा और धोखाधड़ी-नियंत्रण नियम लागू हैं।</p>
     </div>
     <a href="/privacy" data-ui-i18n="home_disclaimer_btn" class="rounded-xl border border-amber-400 bg-white px-4 py-2 text-sm font-semibold text-amber-800 transition hover:bg-amber-100">View Full Disclaimer</a>
   </div>

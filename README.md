@@ -19,13 +19,15 @@ To serve the new simplified UI at `/`, set:
 
 ## 1) What This Repository Contains
 
-- Role-based platform: `guest`, `user`, `supplier`, `admin`
+- Marketplace roles: Guest, Buyer (stored as API/database role `user`), Supplier, Admin
 - Supplier discovery, call logging, WhatsApp booking, review/rating
-- Admin controls: approve, block/unblock, delete supplier/user, categories, booking visibility
+- Admin controls: approve, block/unblock, delete supplier/account, categories, booking visibility
 - Supplier controls: create/edit profiles, add/edit services, booking list
 - In-page authenticated profile editor (navbar `Profile` button modal)
 - Docker-first local setup (`db`, `backend`, optional `pgadmin`)
 - Seeded demo data and repeatable E2E script
+
+For the persistent coding workflow and latest task handoff, see [docs/README.md](docs/README.md).
 
 ## 2) Tech Stack
 
@@ -107,9 +109,18 @@ Main variables:
 | `JWT_ALGORITHM` | JWT algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | token expiry | `60` |
 | `OTP_EXPOSE_IN_RESPONSE` | expose demo OTP in API response (`1` dev, `0` prod) | `1` |
-| `CORS_ORIGINS` | allowed origins | `http://localhost:8000,https://graminhub.in,https://www.graminhub.in` |
+| `EMAIL_OTP_DELIVERY_MODE` | email OTP delivery (`console` dev, `resend` or `smtp` prod) | `console` |
+| `RESEND_API_KEY` | Resend API key for email OTP delivery | *(set in env)* |
+| `OTP_FROM_EMAIL` | sender address for OTP emails (defaults to `SMTP_USERNAME` for SMTP) | `login@your-verified-domain` |
+| `SMTP_HOST` | free SMTP host (e.g. `smtp.gmail.com`) when mode is `smtp` | *(set in env)* |
+| `SMTP_PORT` | SMTP port (`587` STARTTLS or `465` SSL) | `587` |
+| `SMTP_USERNAME` | SMTP login username / email | *(set in env)* |
+| `SMTP_PASSWORD` | SMTP password or Gmail App Password | *(set in env)* |
+| `SMTP_USE_SSL` | force SSL (`1` for port 465, `0` for STARTTLS on 587) | `0` |
+| `CORS_ORIGINS` | allowed origins | `http://localhost:8001,http://127.0.0.1:8001,https://graminhub.in,https://www.graminhub.in` |
 | `RATE_LIMIT_PER_MINUTE` | per-IP limit | `120` |
 | `ADMIN_PHONE_ALLOWLIST` | phones allowed for Admin OTP login | `9000000001` |
+| `ADMIN_EMAIL_ALLOWLIST` | emails allowed for Admin email OTP login | *(set in env)* |
 | `PUBLIC_SUPPORT_EMAIL` | public support email in UI | `support@example.com` |
 | `PUBLIC_SUPPORT_PHONE` | public support phone in UI | `+91-9000000000` |
 | `PUBLIC_SUPPORT_WHATSAPP` | public WhatsApp number in UI | `+91-9000000000` |
@@ -128,8 +139,8 @@ docker compose up --build
 
 Endpoints:
 
-- App: `http://localhost:8000`
-- Health: `http://localhost:8000/health`
+- App: `http://127.0.0.1:8001`
+- Health: `http://127.0.0.1:8001/health`
 - DB: `localhost:5432`
 - pgAdmin: `http://localhost:5050` (optional service)
 
@@ -138,11 +149,11 @@ Endpoints:
 ```bash
 docker compose up -d db pgadmin
 cd backend
-python3 -m venv venv
+python3.12 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8001
 ```
 
 ## 8) Setup And Command Playbook
@@ -152,29 +163,30 @@ uvicorn app.main:app --reload
 ```bash
 cd /path/to/GraminHub
 docker compose up -d db backend
-make demo-ready
-curl -fsS http://localhost:8000/health
+curl -fsS http://127.0.0.1:8001/health
 ```
+
+Do not run `make demo-ready` against an existing database; it truncates application tables. Use it only with a disposable database.
 
 ### Daily startup
 
 ```bash
 cd /path/to/GraminHub
 docker compose up -d db backend
-curl -fsS http://localhost:8000/health
+curl -fsS http://127.0.0.1:8001/health
 ```
 
 ### Quick validation
 
 ```bash
-make e2e
+make sanity
 ```
+
+E2E scripts create records. Run them only against a disposable PostgreSQL database; `make sanity` skips live E2E unless `RUN_E2E=1`.
 
 ### Full pre-merge validation
 
 ```bash
-make demo-ready
-./scripts/e2e.sh
 docker compose exec -T backend sh -lc 'cd /app && PYTHONPATH=/app pytest -q app/tests'
 make sanity
 ```
@@ -196,10 +208,12 @@ Seed command:
 make db-seed-demo
 ```
 
-Demo credentials:
+Only seed or reset a disposable database. Do not add demo accounts to the existing marketplace database.
+
+Legacy phone OTP demo identities (the current login page uses email OTP):
 
 - Admin (Owner): phone `9000000001` (OTP login, allowlisted)
-- Buyer/User: phone `9000000002` (OTP login)
+- Buyer: phone `9000000002` (OTP login)
 - Supplier 1: phone `9000000003` (OTP login)
 - Supplier 2: phone `9000000004` (OTP login)
 - Guest: no login required
@@ -243,7 +257,7 @@ Profile editing:
 
 ## 11) Role Flows (Demo + Real)
 
-### Buyer/User flow
+### Buyer flow
 
 ```mermaid
 flowchart TD
@@ -268,23 +282,23 @@ flowchart TD
 
 ### Owner/Admin role (Production guidance)
 
-Admin is an **operations** role, not a normal user role.
+Admin is an **operations** role, not a buyer role.
 
-- Allowlist: Admin OTP login works only for phone numbers in `ADMIN_PHONE_ALLOWLIST`.
+- Allowlist: Admin email OTP login works only for addresses in `ADMIN_EMAIL_ALLOWLIST`; the legacy phone OTP endpoint uses `ADMIN_PHONE_ALLOWLIST`.
 - Supplier ops: approve/verify suppliers, block/unblock suspicious accounts, handle disputes.
 - Platform controls: enable/disable WhatsApp/call features, monitor booking/call activity.
 - Production requirements:
   - `OTP_EXPOSE_IN_RESPONSE=0`
-  - Use real OTP delivery (configure `OTP_DELIVERY_MODE` + provider)
+  - Configure free email delivery using **Resend** (`EMAIL_OTP_DELIVERY_MODE=resend`, `RESEND_API_KEY`, verified `OTP_FROM_EMAIL`) or **SMTP** (`EMAIL_OTP_DELIVERY_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`)
   - Use migrations: `DB_BOOTSTRAP_MODE=migrations` and run Alembic before starting the app
 
 ### Production Admin login (real usage)
 
 1. Set env: `APP_ENV=production`, `OTP_EXPOSE_IN_RESPONSE=0`
-2. Add your real admin phone to: `ADMIN_PHONE_ALLOWLIST=+91XXXXXXXXXX`
-3. Configure real OTP delivery (`OTP_DELIVERY_MODE` not `console`)
-4. Restart backend
-5. Open `https://YOUR_DOMAIN/login` → select **Admin** → request OTP → verify OTP → you land on `.../admin-dashboard`
+2. Set `ADMIN_EMAIL_ALLOWLIST` to the admin email address.
+3. Configure either Resend (`EMAIL_OTP_DELIVERY_MODE=resend`, `RESEND_API_KEY`, verified `OTP_FROM_EMAIL`) or free SMTP (`EMAIL_OTP_DELIVERY_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`).
+4. Apply the Alembic migration before starting the app.
+5. Open `https://YOUR_DOMAIN/login` → choose **Admin** → enter the allowlisted email → verify the emailed OTP.
 
 ## 12) How To Test Locally (Demo IDs + Your Own Number)
 
@@ -293,32 +307,34 @@ Admin is an **operations** role, not a normal user role.
 ```bash
 cd GraminHub
 docker compose up -d db backend
-make demo-ready
 ```
 
-Then open:
-- `http://localhost:8000/`
-- `http://localhost:8000/login`
+Use existing local accounts, or seed demo data only in a disposable database. Then open:
+- `http://127.0.0.1:8001/`
+- `http://127.0.0.1:8001/login`
 
-Use the demo phone numbers from section **9) Demo Data**.
+Choose a role, enter an email address, and request an OTP. In development the OTP is written to backend logs and may be shown in the response.
 
 OTP visibility for local testing:
-- If `OTP_EXPOSE_IN_RESPONSE=1`, the OTP is returned in `/api/auth/otp/request` response.
-- If `OTP_DELIVERY_MODE=console`, OTP is printed in backend logs:
+- If `OTP_EXPOSE_IN_RESPONSE=1`, development OTPs may be returned in the phone or email OTP response.
+- If `EMAIL_OTP_DELIVERY_MODE=console`, email OTPs are printed in backend logs:
+  - `docker compose logs -f backend`
+- If `OTP_DELIVERY_MODE=console`, legacy phone OTPs are printed in backend logs:
   - `docker compose logs -f backend`
 
 ### B) “Real scenario” testing (your own phone/email)
 
 Buyer/Supplier:
-- You can use your own phone number for OTP login in **development**.
-- The system will create the account on first OTP request for that role (separate registration not required).
+- You can use any email address for OTP login in **development**.
+- The system creates the account after the first successfully verified OTP.
 
 Admin:
-- You can use your own phone number **only** if you add it to `ADMIN_PHONE_ALLOWLIST` and restart backend.
+- Add the admin email to `ADMIN_EMAIL_ALLOWLIST`; admin accounts cannot self-select an unapproved address.
 
 Email:
-- You can register with any email via `/register` in development.
-- OTP login does not require email.
+- Production email OTP supports two free options:
+  - **Resend free tier**: set `EMAIL_OTP_DELIVERY_MODE=resend`, `RESEND_API_KEY`, and `OTP_FROM_EMAIL` to a verified Resend sender.
+  - **Free SMTP (no custom domain needed)**: set `EMAIL_OTP_DELIVERY_MODE=smtp`, `SMTP_HOST` (e.g. `smtp.gmail.com`), `SMTP_PORT=587`, `SMTP_USERNAME`, and `SMTP_PASSWORD` (use a Google App Password for Gmail). `OTP_FROM_EMAIL` defaults to `SMTP_USERNAME` if omitted.
 
 ## 13) E2E / Automated Tests
 
@@ -364,7 +380,7 @@ Language switch note:
 
 ## 11) API Surface (By Role)
 
-### Public/Guest/User
+### Public/Guest/Buyer
 
 - `GET /api/suppliers/categories`
 - `GET /api/suppliers/search`
@@ -412,7 +428,7 @@ Language switch note:
 - Guest WhatsApp booking
 - Guest direct call
 
-### User
+### Buyer
 
 - Login
 - Navbar Profile modal edit
@@ -433,7 +449,7 @@ Language switch note:
 - Login
 - Approve supplier ID from pending list
 - Block/unblock supplier
-- Delete supplier/user by ID
+- Delete supplier or account by ID
 - Category create
 - View all bookings
 
@@ -476,7 +492,8 @@ CORS_ORIGINS=https://graminhub.in,https://www.graminhub.in
 - `vercel.json` intentionally avoids legacy `builds` and explicit function runtime blocks.
 - SEO support includes `robots.txt`, `sitemap.xml`, Open Graph tags, and a generated keyword corpus (`backend/app/core/seo_keywords.py`).
 - Privacy note page is available at `/privacy` (also `/privacy-policy`).
-- If `DATABASE_URL` is not set, app falls back to sqlite on `/tmp/graminhub.db` (non-persistent, demo-only).
+- PostgreSQL is the sole application database. Configure `DATABASE_URL` for managed PostgreSQL in deployments; local development uses the Docker Compose PostgreSQL service.
+- Set `DATABASE_URL` in every Vercel environment that should deploy (Preview and/or Production). Vercel Postgres integrations may expose `POSTGRES_URL` instead; the backend accepts that variable too. Vercel deployments do not fall back to local PostgreSQL.
 
 Recommended Vercel environment variables:
 
@@ -493,10 +510,10 @@ Support contact:
 
 ## 15) Troubleshooting
 
-- Login returns `401`: demo seed missing, run `make db-seed-demo`
+- Login returns `401`: verify the account/OTP setup; seed demo data only in a disposable database
 - Supplier not visible on home: supplier must be approved and have matching category/service
 - Supplier ID mismatch confusion: use IDs from `Pending Suppliers` output
-- Duplicate/reused supplier ID issue: restart backend and run `make demo-ready` once
+- Duplicate/reused supplier ID issue: use a disposable database before running `make demo-ready`
 - Profile save shows not found: restart backend with latest routes and JS
 - Too many changed files: run `make clean-generated`
 
@@ -504,7 +521,7 @@ Support contact:
 
 ### 16.1 Context
 
-GraminHub is a server-rendered marketplace where end users discover and book suppliers, suppliers manage offerings, and admins control trust/operations.
+GraminHub is a server-rendered marketplace where buyers discover and book suppliers, suppliers manage offerings, and admins control trust/operations.
 
 ### 16.2 Major Components
 
@@ -546,7 +563,7 @@ Primary DB tables:
 
 ### 17.2 Key Backend Modules
 
-- `app/api/auth.py`: register + phone OTP token issuance
+- `app/api/auth.py`: registration plus phone/email OTP token issuance
 - `app/api/users.py`: own-profile read/update
 - `app/api/suppliers.py`: search, profile/service create/edit, bookings/reviews
 - `app/api/admin.py`: approval, moderation, delete operations, categories

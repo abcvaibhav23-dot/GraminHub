@@ -1,6 +1,8 @@
 """Supplier schemas."""
 from __future__ import annotations
 
+from typing import Optional
+
 from pydantic import BaseModel, Field, ConfigDict
 
 
@@ -11,29 +13,29 @@ class SupplierCreate(BaseModel):
 
 
 class SupplierServiceCreate(BaseModel):
-    category_id: int | None = None
+    category_id: Optional[int] = None
     item_name: str = Field(min_length=2, max_length=160)
-    item_details: str | None = Field(default=None, max_length=500)
-    item_variant: str | None = Field(default=None, max_length=160)
-    photo_url_1: str | None = Field(default=None, max_length=500)
-    photo_url_2: str | None = Field(default=None, max_length=500)
-    photo_url_3: str | None = Field(default=None, max_length=500)
-    price: float | None = Field(default=None, gt=0)
+    item_details: Optional[str] = Field(default=None, max_length=500)
+    item_variant: Optional[str] = Field(default=None, max_length=160)
+    photo_url_1: Optional[str] = Field(default=None, max_length=500)
+    photo_url_2: Optional[str] = Field(default=None, max_length=500)
+    photo_url_3: Optional[str] = Field(default=None, max_length=500)
+    price: Optional[float] = Field(default=None, gt=0)
     price_unit_type: str = Field(default="per_item", max_length=40)
     availability: str = Field(default="available", max_length=120)
 
 
 class SupplierServiceUpdate(BaseModel):
-    category_id: int | None = None
-    item_name: str | None = Field(default=None, max_length=160)
-    item_details: str | None = Field(default=None, max_length=500)
-    item_variant: str | None = Field(default=None, max_length=160)
-    photo_url_1: str | None = Field(default=None, max_length=500)
-    photo_url_2: str | None = Field(default=None, max_length=500)
-    photo_url_3: str | None = Field(default=None, max_length=500)
-    price: float | None = Field(default=None, gt=0)
-    price_unit_type: str | None = Field(default=None, max_length=40)
-    availability: str | None = Field(default=None, max_length=120)
+    category_id: Optional[int] = None
+    item_name: Optional[str] = Field(default=None, max_length=160)
+    item_details: Optional[str] = Field(default=None, max_length=500)
+    item_variant: Optional[str] = Field(default=None, max_length=160)
+    photo_url_1: Optional[str] = Field(default=None, max_length=500)
+    photo_url_2: Optional[str] = Field(default=None, max_length=500)
+    photo_url_3: Optional[str] = Field(default=None, max_length=500)
+    price: Optional[float] = Field(default=None, gt=0)
+    price_unit_type: Optional[str] = Field(default=None, max_length=40)
+    availability: Optional[str] = Field(default=None, max_length=120)
 
 
 class SupplierServiceOut(BaseModel):
@@ -41,14 +43,14 @@ class SupplierServiceOut(BaseModel):
 
     id: int
     supplier_id: int
-    category_id: int | None = None
-    item_name: str | None = None
-    item_details: str | None = None
-    item_variant: str | None = None
-    photo_url_1: str | None = None
-    photo_url_2: str | None = None
-    photo_url_3: str | None = None
-    price: float | None = None
+    category_id: Optional[int] = None
+    item_name: Optional[str] = None
+    item_details: Optional[str] = None
+    item_variant: Optional[str] = None
+    photo_url_1: Optional[str] = None
+    photo_url_2: Optional[str] = None
+    photo_url_3: Optional[str] = None
+    price: Optional[float] = None
     price_unit_type: str
     availability: str
 

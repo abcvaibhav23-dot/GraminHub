@@ -3,16 +3,65 @@ let currentUserRole = "guest";
 let isProfilePanelOpen = false;
 let categoryNameById = {};
 let categoryList = [];
+let categoriesLoaded = false;
 let homeCategoryItems = [];
 let lastRenderedSearchSuppliers = [];
 let activeSupplierProfileId = null;
+let selfRegSelectedCategoryKey = "";
+let selfRegSelectedCategoryId = null;
+let selfRegUploadedPhotoUrl = "";
+let selfRegPendingPhotoFile = null;
+const SUPPLIER_WHATSAPP_REGISTER_MESSAGE =
+  "नमस्ते GraminHub टीम,\n\nमुझे अपनी दुकान GraminHub पर जोड़नी है।\n\nदुकान का नाम:\nगांव:\nक्या सामान/सेवाएं उपलब्ध हैं:\n\nकृपया मेरी दुकान जोड़ने में मदद करें।";
+const SELF_REG_TILE_CONFIG = [
+  { key: "building_material", emoji: "🧱", hi: "निर्माण सामग्री", en: "Building Materials", items: { hi: ["सीमेंट", "बालू", "गिट्टी", "सरिया", "ईंट"], en: ["Cement", "Sand", "Aggregate", "Steel", "Bricks"] } },
+  { key: "vehicle_booking", emoji: "🚜", hi: "वाहन / ट्रैक्टर", en: "Vehicles & Tractor", items: { hi: ["ट्रैक्टर ट्रॉली", "ट्रक", "पिकअप", "ऑटो"], en: ["Tractor Trolley", "Truck", "Pickup", "Auto"] } },
+  { key: "agriculture_supplies", emoji: "🌾", hi: "खेती / बीज / खाद", en: "Agriculture", items: { hi: ["बीज", "खाद", "कीटनाशक", "पंप"], en: ["Seeds", "Fertilizer", "Pesticide", "Pump"] } },
+  { key: "equipment_rental", emoji: "🏗️", hi: "मशीन / उपकरण किराया", en: "Equipment Rental", items: { hi: ["JCB", "मिक्सर मशीन", "जनरेटर", "थ्रेशर"], en: ["JCB", "Mixer Machine", "Generator", "Thresher"] } },
+  { key: "local_services", emoji: "🔧", hi: "स्थानीय सेवाएं", en: "Local Services", items: { hi: ["राजमिस्त्री", "इलेक्ट्रीशियन", "प्लंबर", "वेल्डिंग"], en: ["Mason", "Electrician", "Plumber", "Welding"] } },
+];
+let lastRenderedBuyerRequirements = null;
+let lastRenderedAdminRequirements = null;
+let lastRenderedSupplierLeads = null;
+let lastRenderedAdminUsers = null;
+let lastRenderedAdminSuppliers = null;
+let lastRenderedAdminPendingSuppliers = null;
+let lastRenderedAdminBookings = null;
+let lastRenderedSupplierBookings = null;
+let currentOtpStep = 1;
+let otpCodeIssued = false;
+const localizedOutputMessages = new Map();
 let siteSettings = {
   show_supplier_phone: true,
   enable_supplier_call: true,
   enable_supplier_whatsapp: true,
 };
 
+const CATEGORY_MARKETING_CONFIG = {
+  building_material: {
+    icon: "fa-solid fa-trowel-bricks",
+    description: "सीमेंट, बालू, गिट्टी, स्टील और अन्य निर्माण सामग्री",
+    items: ["Cement", "Sand", "Gitti", "Steel"],
+  },
+  vehicle_booking: {
+    icon: "fa-solid fa-truck-fast",
+    description: "Local transport और ट्रैक्टर, ट्रक और यात्रा वाहन",
+    items: ["Truck", "Tractor", "Auto", "Travel"],
+  },
+  agriculture_supplies: {
+    icon: "fa-solid fa-seedling",
+    description: "बीज, खाद, कीटनाशक और खेती से जुड़ी सेवाएं",
+    items: ["Seeds", "Fertilizer", "Pesticides", "Equipment"],
+  },
+  equipment_rental: {
+    icon: "fa-solid fa-screwdriver-wrench",
+    description: "JCB, excavator और construction equipment rental",
+    items: ["JCB", "Excavator", "Crane", "Generator"],
+  },
+};
+
 const UI_LANG_STORAGE_KEY = "ui_lang_mode";
+let activeLanguageMode = null;
 
 const CATEGORY_UI_CONFIG = {
   building_material: { icon: "fa-solid fa-trowel-bricks" },
@@ -20,6 +69,14 @@ const CATEGORY_UI_CONFIG = {
   agriculture_supplies: { icon: "fa-solid fa-seedling" },
   equipment_rental: { icon: "fa-solid fa-screwdriver-wrench" },
   local_services: { icon: "fa-solid fa-handshake-angle" },
+};
+
+const CATEGORY_LOCALIZED_NAMES = {
+  building_material: { hindi: "निर्माण सामग्री", english: "Building Materials" },
+  vehicle_booking: { hindi: "वाहन बुकिंग", english: "Vehicle Booking" },
+  agriculture_supplies: { hindi: "कृषि सामग्री", english: "Agriculture Supplies" },
+  equipment_rental: { hindi: "उपकरण किराया", english: "Equipment Rental" },
+  local_services: { hindi: "स्थानीय सेवाएं", english: "Local Services" },
 };
 
 const PRICE_UNIT_OPTIONS = [
@@ -47,10 +104,11 @@ const uiText = {
     nav_dashboard_supplier: "Supplier डैशबोर्ड",
     global_search_placeholder: "Keyword, sentence, या material नाम लिखें",
     global_search_btn: "Search",
-    global_voice_btn: "Voice",
+    global_voice_btn: "आवाज़ से खोजें",
     global_tags_label: "Quick tags:",
     global_search_empty: "कृपया keyword या sentence लिखें।",
     global_search_running: "Searching: {query}",
+    global_search_failed: "खोज असफल रही। कृपया फिर से कोशिश करें।",
     global_search_redirect: "Search खुल रहा है...",
     global_voice_listening: "Listening... बोलिए",
     global_voice_detected: "Detected: {query}",
@@ -63,18 +121,18 @@ const uiText = {
     top_strip_phone: "कॉल:",
 
     role_guest: "मेहमान",
-    role_user: "यूज़र",
+    role_user: "खरीदार",
     role_supplier: "सप्लायर",
     role_admin: "एडमिन",
     auth_session_expired: "सेशन समाप्त/अमान्य है। कृपया दोबारा लॉगिन करें।",
     auth_account_blocked: "आपका अकाउंट एडमिन द्वारा ब्लॉक किया गया है।",
-    buyer_action_only: "यह क्रिया केवल Buyer/User या Admin के लिए उपलब्ध है।",
+    buyer_action_only: "यह क्रिया केवल खरीदार या Admin के लिए उपलब्ध है।",
     admin_phone_not_allowed: "Admin लॉगिन के लिए allowlisted नंबर उपयोग करें।",
     admin_auth_required: "यह क्रिया केवल Admin लॉगिन से उपलब्ध है।",
     supplier_auth_required: "यह क्रिया Supplier/Admin लॉगिन से उपलब्ध है।",
     error_supplier_id_required: "कृपया Supplier ID दर्ज करें।",
     error_service_id_required: "कृपया Service ID दर्ज करें।",
-    error_user_id_required: "कृपया User ID दर्ज करें।",
+    error_user_id_required: "कृपया खाते की ID दर्ज करें।",
     error_category_name_required: "कृपया Category नाम दर्ज करें।",
     error_invalid_category_id: "कृपया सही Category ID दर्ज करें।",
     error_invalid_price: "कृपया सही कीमत दर्ज करें।",
@@ -83,20 +141,206 @@ const uiText = {
     error_supplier_service_update_fields_required:
       "सेवा अपडेट के लिए कम से कम एक फ़ील्ड दें (item/category/price/availability/photo)।",
     error_item_name_or_details_required: "कृपया item name भरें।",
+    error_managed_user_required: "खाते का नाम और ईमेल या फोन नंबर दर्ज करें।",
+    error_managed_supplier_required: "सप्लायर बनाने के लिए सभी जानकारी भरें।",
+    supplier_item_saved: "आइटम सेव हो गया। नया आइटम ID: {serviceId}",
+    supplier_item_deleted: "आइटम ID {serviceId} हटा दिया गया।",
+    result_request_failed: "अनुरोध पूरा नहीं हुआ।",
+    result_done: "पूरा हुआ।",
+    result_login_success: "लॉगिन सफल। आगे बढ़ रहे हैं…",
+    result_record_saved: "सेव हुआ। ID: {id}",
+    result_booking_created: "बुकिंग बनाई गई: #{bookingId}",
+    result_count: "परिणाम: {count}",
+    api_supplier_approved: "सप्लायर को मंज़ूरी दी गई।",
+    api_supplier_blocked: "सप्लायर ब्लॉक किया गया।",
+    api_supplier_unblocked: "सप्लायर अनब्लॉक किया गया।",
+    api_supplier_deleted: "सप्लायर हटाया गया।",
+    api_requirement_deleted: "खरीदार अनुरोध हटाया गया।",
+    api_user_deleted: "खाता हटाया गया।",
+    api_user_blocked: "खाता ब्लॉक किया गया।",
+    api_user_unblocked: "खाता अनब्लॉक किया गया।",
+    api_supplier_item_deleted: "सप्लायर की लिस्टिंग हटाई गई।",
+    api_supplier_service_deleted: "सप्लायर की सेवा हटाई गई।",
+    api_category_created: "श्रेणी बनाई गई।",
+    api_category_updated: "श्रेणी अपडेट की गई।",
+    api_category_exists: "यह श्रेणी पहले से मौजूद है।",
+    api_category_not_found: "श्रेणी नहीं मिली।",
+    api_supplier_not_found: "सप्लायर नहीं मिला।",
+    api_supplier_unavailable: "सप्लायर नहीं मिला, मंज़ूर नहीं है या ब्लॉक है।",
+    api_supplier_call_disabled: "सप्लायर ने कॉल सुविधा बंद की है।",
+    api_supplier_profile_not_found: "सप्लायर प्रोफाइल नहीं मिली।",
+    api_supplier_service_not_found: "सप्लायर सेवा नहीं मिली।",
+    api_invalid_category: "श्रेणी सही नहीं है।",
+    api_category_coming_soon: "यह श्रेणी अभी उपलब्ध नहीं है।",
+    api_admin_self_delete: "एडमिन अपना खाता नहीं हटा सकता।",
+    api_admin_self_block: "एडमिन अपना खाता ब्लॉक नहीं कर सकता।",
+    api_role_invalid: "भूमिका केवल खरीदार या सप्लायर हो सकती है।",
+    api_invalid_email: "कृपया सही ईमेल पता दर्ज करें।",
+    api_invalid_otp: "OTP गलत है। कृपया फिर से जांचें।",
+    api_otp_expired: "OTP की समय-सीमा समाप्त हो गई है। नया OTP मंगाएं।",
+    api_otp_not_requested: "पहले ईमेल पर OTP मंगाएं।",
+    api_otp_too_many_attempts: "बहुत अधिक गलत प्रयास। कृपया नया OTP मंगाएं।",
+    api_otp_retry_after: "OTP अभी भेजा गया है। कृपया {seconds} सेकंड बाद पुनः प्रयास करें।",
+    api_admin_email_blocked: "इस ईमेल को एडमिन लॉगिन की अनुमति नहीं है।",
+    api_email_otp_not_configured: "ईमेल OTP सेवा अभी कॉन्फ़िगर नहीं है।",
+    api_email_otp_failed: "ईमेल OTP भेजने में समस्या आई। कृपया पुनः प्रयास करें।",
+    api_email_otp_console_blocked: "प्रोडक्शन में कंसोल ईमेल OTP की अनुमति नहीं है।",
+    api_account_blocked: "यह खाता एडमिन द्वारा ब्लॉक किया गया है।",
+    api_email_role_conflict: "यह ईमेल पहले से {role} के रूप में पंजीकृत है। कृपया उसी भूमिका से लॉगिन करें।",
+    api_requirement_phone_required: "संपर्क की अनुमति देने पर फोन नंबर जरूरी है।",
+    api_requirement_too_many_requests: "बहुत जल्दी दोबारा अनुरोध भेजा गया। कृपया थोड़ा इंतजार करें।",
+    api_requirement_not_found: "अनुरोध नहीं मिला।",
+    api_supplier_not_approved: "आपका सप्लायर प्रोफाइल अभी एडमिन द्वारा स्वीकृत नहीं है।",
 
     home_badge: "भरोसेमंद ग्रामीण मार्केटप्लेस",
     home_title: "अब गांव से ही सप्लायर, वाहन और रेंटल सेवा तुरंत बुक करें",
     home_desc:
       "GraminHub पर Book Vehicle, Building Materials और Agriculture सेवाएं एक ही जगह मिलती हैं।",
-    v2_home_title: "क्या चाहिए?",
-    v2_home_subtitle: "श्रेणी चुनें या बस नाम लिखें। फिर Call/WhatsApp से तुरंत बात करें।",
+    v2_home_title: "आपके गांव की हर जरूरत, अब एक जगह!",
+    v2_home_subtitle: "निर्माण सामग्री, वाहन, कृषि उत्पाद और किराये की सेवाएं अपने आसपास खोजें।",
+    buyer_requirement_title: "अपनी जरूरत बताएं",
+    buyer_requirement_desc: "अनुरोध स्वीकृत होने पर सप्लायर आपसे संपर्क कर सकते हैं।",
+    buyer_requirement_text_placeholder: "आपको क्या चाहिए? कम से कम 3 अक्षरों में बताएं।",
+    buyer_requirement_location_placeholder: "गांव या जिला (वैकल्पिक)",
+    buyer_requirement_name_placeholder: "आपका नाम (मेहमान के लिए जरूरी)",
+    buyer_requirement_phone_placeholder: "फोन नंबर (वैकल्पिक)",
+    buyer_requirement_opt_in: "मैं सप्लायर को दिए गए फोन नंबर पर संपर्क करने की अनुमति देता/देती हूं।",
+    buyer_requirement_call: "कॉल की अनुमति",
+    buyer_requirement_whatsapp: "WhatsApp की अनुमति",
+    buyer_requirement_submit: "अनुरोध भेजें",
+    buyer_requirement_submitted: "आपका अनुरोध भेजा गया। संदर्भ ID: {leadId}",
+    buyer_requirement_text_required: "कृपया अपनी जरूरत कम से कम 3 अक्षरों में लिखें।",
+    buyer_requirement_name_required: "मेहमान अनुरोध के लिए अपना नाम दर्ज करें।",
+    buyer_requirement_phone_required: "संपर्क की अनुमति देने पर फोन नंबर जरूरी है।",
+    buyer_my_requests_title: "मेरे अनुरोध",
+    buyer_my_requests_load: "मेरे अनुरोध लोड करें",
+    buyer_requirements_empty: "आपने अभी कोई अनुरोध नहीं भेजा है।",
+    buyer_requirement_login_required: "अपने अनुरोध देखने के लिए खरीदार के रूप में लॉगिन करें।",
+    buyer_requirement_delete: "अनुरोध रद्द करें",
+    buyer_requirement_delete_confirm: "क्या आप इस अनुरोध को स्थायी रूप से हटाना चाहते हैं?",
+    buyer_requirement_deleted: "अनुरोध रद्द कर दिया गया।",
+    buyer_requirement_status: "स्थिति",
+    buyer_requirement_contacts_unavailable: "संपर्क जानकारी अभी उपलब्ध नहीं है।",
+    lead_status_pending: "समीक्षा में",
+    lead_status_open: "पुराना / खुला",
+    lead_status_approved: "स्वीकृत",
+    lead_status_rejected: "अस्वीकृत",
+    nav_categories: "श्रेणियां",
+    nav_how_it_works: "यह कैसे काम करता है",
+    nav_contact: "संपर्क",
+    footer_explore: "एक्सप्लोर",
+    footer_account: "अकाउंट",
+    footer_description: "गांव और कस्बों के लिए भरोसेमंद सप्लायर, वाहन और रेंटल सेवा खोज का प्लेटफॉर्म।",
+    footer_privacy: "प्राइवेसी पॉलिसी",
+    footer_terms: "नियम और डिस्क्लेमर",
+    footer_register_supplier: "सप्लायर के रूप में रजिस्टर करें",
+    footer_dashboard: "डैशबोर्ड",
+    home_marketplace_badge: "भारत का ग्रामीण मार्केटप्लेस",
+    home_categories_heading: "मुख्य श्रेणियां",
+    home_local_suppliers: "स्थानीय सप्लायर",
+    home_popular_suppliers: "लोकप्रिय सप्लायर / सेवाएं",
+    home_how_heading: "आसान 3 स्टेप में बुकिंग",
+    home_step_1_title: "अपनी जरूरत खोजें",
+    home_step_1_desc: "जरूरत, श्रेणी या जगह लिखकर खोजें।",
+    home_step_2_title: "स्थानीय सप्लायर देखें",
+    home_step_2_desc: "सामान, कीमत और सप्लायर की जानकारी तुलना करें।",
+    home_step_3_title: "Call या WhatsApp करें",
+    home_step_3_desc: "सीधे सप्लायर से उपलब्धता और बुकिंग confirm करें।",
+    home_supplier_network: "सप्लायर नेटवर्क",
+    home_supplier_cta_title: "अपनी दुकान GraminHub पर जोड़ें",
+    home_supplier_cta_desc: "दोनों तरीके बराबर आसान हैं — खुद ऑनलाइन जोड़ें या WhatsApp पर जानकारी भेजें।",
+    home_login_supplier: "सप्लायर लॉगिन",
+    wa_reg_kicker: "फॉर्म भरना नहीं आता? कोई बात नहीं!",
+    wa_reg_badge: "विकल्प 2 · आसान तरीका",
+    wa_reg_title: "WhatsApp पर अपनी दुकान जोड़ें",
+    wa_reg_desc: "बस अपनी दुकान का नाम, गांव और सामान की जानकारी WhatsApp पर भेजें। हमारी टीम आपकी दुकान GraminHub पर जोड़ने में मदद करेगी।",
+    wa_reg_steps_title: "क्या भेजना है?",
+    wa_reg_step_shop: "दुकान का नाम",
+    wa_reg_step_village: "गांव / कस्बा",
+    wa_reg_step_items: "क्या सामान / सेवाएं उपलब्ध हैं",
+    wa_reg_btn: "WhatsApp पर दुकान जोड़ें",
+    wa_reg_unavailable_notice: "अभी आधिकारिक WhatsApp नंबर उपलब्ध नहीं है। कृपया नीचे दिए गए माध्यम से संपर्क करें या ऊपर ऑनलाइन रजिस्ट्रेशन करें।",
+    wa_reg_fallback_title: "WhatsApp उपलब्ध नहीं है?",
+    wa_reg_fallback_call: "कॉल करें",
+    wa_reg_fallback_email: "ईमेल करें",
+    wa_reg_copy_msg_btn: "मैसेज कॉपी करें",
+    wa_reg_copy_success: "मैसेज कॉपी हो गया! अब इसे SMS या किसी भी ऐप में पेस्ट करके भेजें।",
+    wa_reg_copy_failed: "मैसेज कॉपी नहीं हो सका। कृपया सीधे कॉल या ईमेल करें।",
+    wa_reg_verification_note: "आवश्यक जानकारी और वेरिफिकेशन पूरा होने के बाद ही आपकी दुकान GraminHub पर प्रकाशित की जाएगी।",
+    wa_mkt_badge: "दुकानदारों के लिए बड़ा फायदा",
+    wa_mkt_title: "सिर्फ लिस्टिंग नहीं — WhatsApp से ग्राहक भी पाएं",
+    wa_mkt_desc: "ग्राम-वार WhatsApp प्रचार अभियान के जरिए अपने गांव और आसपास के खरीदारों तक सीधी पहुंच।",
+    wa_mkt_phase_pill: "चरण 1: मैन्युअल अनुमोदित अभियान",
+    wa_mkt_benefit_1_title: "गांव-वार प्रचार",
+    wa_mkt_benefit_1_desc: "आसपास के गांवों के खरीदारों तक टीम द्वारा स्वीकृत WhatsApp अभियान।",
+    wa_mkt_benefit_2_title: "ऑफर और स्टॉक अपडेट",
+    wa_mkt_benefit_2_desc: "नए सामान, सीज़न ऑफर और उपलब्धता की जानकारी आसानी से साझा करें।",
+    wa_mkt_benefit_3_title: "आगे ऑटोमेटेड सुविधा",
+    wa_mkt_benefit_3_desc: "ग्राहक opt-in सिस्टम तैयार होने पर स्वतः चलने वाले अभियान शुरू होंगे।",
+    reg_page_heading: "GraminHub पर अपनी दुकान जोड़ें",
+    reg_page_subheading: "नीचे दिए गए दो आसान तरीकों में से कोई भी चुनें — खुद ऑनलाइन फॉर्म भरें या सीधे WhatsApp पर जानकारी भेजें।",
+    self_reg_option_badge: "विकल्प 1 · खुद रजिस्टर करें",
+    self_reg_home_title: "मोबाइल OTP से दुकान जोड़ें",
+    self_reg_home_desc: "तस्वीर वाले विकल्प चुनें, अपनी दुकान का नाम और गांव भरें — कुछ ही मिनटों में पूरा करें।",
+    self_reg_feat_1: "मोबाइल नंबर + OTP लॉगिन",
+    self_reg_feat_2: "दुकान का नाम और गांव",
+    self_reg_feat_3: "चित्र टाइल्स से सामान / सेवाएं चुनें",
+    self_reg_feat_4: "फोटो और कीमत जोड़ें (ऐच्छिक)",
+    self_reg_title: "मोबाइल OTP से दुकान रजिस्टर करें",
+    self_reg_tab_supplier: "दुकान (OTP)",
+    self_reg_tab_account: "ईमेल / खरीदार",
+    self_reg_step1_title: "1. मोबाइल नंबर + OTP सत्यापन",
+    self_reg_otp_verified: "✓ OTP सत्यापित",
+    self_reg_owner_name_label: "आपका नाम (ऐच्छिक)",
+    self_reg_send_otp_btn: "OTP भेजें",
+    self_reg_otp_placeholder: "OTP दर्ज करें",
+    self_reg_verify_otp_btn: "OTP सत्यापित करें",
+    self_reg_step2_title: "2. दुकान का नाम और गांव",
+    self_reg_shop_label: "दुकान का नाम",
+    self_reg_shop_placeholder: "जैसे: शर्मा बिल्डिंग मटेरियल",
+    self_reg_village_label: "गांव / पता",
+    self_reg_village_placeholder: "जैसे: रामपुर, तहसील...",
+    self_reg_step3_title: "3. तस्वीर वाले विकल्पों से सामान / सेवाएं चुनें",
+    self_reg_item_label: "मुख्य सामान / सेवा का नाम",
+    self_reg_item_placeholder: "जैसे: सीमेंट, बालू, ट्रैक्टर, JCB",
+    self_reg_photo_label: "दुकान / सामान की फोटो",
+    self_reg_price_label: "कीमत (₹)",
+    self_reg_price_placeholder: "जैसे: 380",
+    self_reg_optional_badge: "ऐच्छिक",
+    self_reg_submit_btn: "दुकान सबमिट करें",
+    self_reg_otp_sent: "OTP भेज दिया गया है। कृपया OTP दर्ज करके सत्यापित करें।",
+    self_reg_otp_sent_demo: "OTP भेज दिया गया है (टेस्ट कोड: {otp})। कृपया दर्ज करें।",
+    self_reg_otp_fail_wa_hint: "OTP नहीं भेजा जा सका। आप नीचे WhatsApp पर भी अपनी दुकान जोड़ सकते हैं।",
+    self_reg_otp_invalid: "कृपया सही OTP दर्ज करें।",
+    self_reg_otp_required: "कृपया पहले मोबाइल नंबर + OTP सत्यापित करें (या नीचे WhatsApp विकल्प चुनें)।",
+    self_reg_shop_required: "कृपया दुकान का नाम और गांव/पता लिखें (पता कम से कम 5 अक्षर)।",
+    self_reg_photo_disabled: "अभी फोटो अपलोड सुविधा बंद है — आप बिना फोटो के दुकान सबमिट कर सकते हैं या WhatsApp पर भेज सकते हैं।",
+    self_reg_photo_selected: "फोटो चुनी गई है — सबमिट करते समय अपलोड होगी।",
+    self_reg_photo_uploaded: "फोटो सफलतापूर्वक अपलोड हो गई।",
+    self_reg_photo_failed: "फोटो अपलोड नहीं हो सकी। आप बिना फोटो के भी जारी रख सकते हैं।",
+    self_reg_success: "धन्यवाद! आपकी दुकान सबमिट हो गई है। आवश्यक जानकारी और वेरिफिकेशन पूरा होने के बाद ही यह GraminHub पर प्रकाशित की जाएगी।",
+    self_reg_price_invalid: "कृपया सही कीमत दर्ज करें (0 से अधिक) या खाली छोड़ें।",
+    home_trust_label: "विश्वास और सुरक्षा",
+    home_trust_heading: "सुरक्षित और पारदर्शी बातचीत",
+    home_trust_1_title: "स्पष्ट जानकारी",
+    home_trust_1_desc: "फोन नंबर, कीमत और उपलब्धता उपलब्ध होने पर ही दिखाएं।",
+    home_trust_2_title: "सीधा संपर्क",
+    home_trust_2_desc: "कॉल या WhatsApp से जानकारी और डिलीवरी confirm करें।",
+    home_trust_3_title: "भुगतान में सावधानी",
+    home_trust_3_desc: "भुगतान या OTP केवल भरोसेमंद प्रक्रिया में दें।",
+    home_trust_4_title: "सहायता",
+    home_trust_4_desc: "समस्या होने पर सपोर्ट ईमेल या फोन से संपर्क करें।",
+    home_clear: "साफ करें",
+    home_search_suppliers_label: "सप्लायर खोजें",
+    v2_results_title: "खोज परिणाम",
+    v2_results_desc: "Keyword, सप्लायर, श्रेणी या जगह से मिले परिणाम।",
     v2_home_category_label: "श्रेणी",
     v2_home_cat_materials_title: "निर्माण सामग्री",
     v2_home_cat_materials_desc: "सीमेंट • बालू • गिट्टी • स्टील",
     v2_home_cat_vehicle_title: "वाहन बुकिंग",
     v2_home_cat_vehicle_desc: "ट्रक • ट्रैक्टर • ट्रॉली",
     v2_home_need_label: "अपनी जरूरत लिखें",
-    v2_home_need_placeholder: "उदाहरण: 50 सीमेंट बैग, सोनभद्र",
+    v2_home_need_placeholder: "उदाहरण: सीमेंट, ट्रक, JCB या गांव का नाम",
     v2_home_search_btn: "खोजें",
     v2_home_ai_btn: "AI मदद",
     ai_search_title: "AI उत्तर",
@@ -124,7 +368,7 @@ const uiText = {
     v2_about_point_1: "बड़े बटन, आसान स्क्रीन",
     v2_about_point_2: "सीधा Call/WhatsApp",
     v2_about_point_3: "बुकिंग स्टेटस ट्रैकिंग",
-    v2_buyer_title: "Buyer/User कैसे इस्तेमाल करे?",
+    v2_buyer_title: "खरीदार GraminHub का उपयोग कैसे करें?",
     v2_buyer_step_1: "1) Search box में अपनी जरूरत लिखें (जैसे: सीमेंट, ट्रक, ट्रैक्टर)।",
     v2_buyer_step_2: "2) नीचे category-wise items में से सप्लायर चुनें।",
     v2_buyer_step_3: "3) “Call” या “WhatsApp” दबाकर सीधे बात करें।",
@@ -146,7 +390,7 @@ const uiText = {
     v2_after_login_3: "Supplier verification और booking requests dashboard में देखें।",
     v2_steps_title: "Step-by-step Use Case",
     v2_steps_desc: "OTP login में अलग से register जरूरी नहीं है — पहली बार OTP लेने पर account अपने-आप बन जाता है।",
-    v2_steps_buyer_title: "Buyer/User",
+    v2_steps_buyer_title: "खरीदार",
     v2_steps_buyer_1: "1) Home पर search box में जरूरत लिखें या voice से बोलें।",
     v2_steps_buyer_2: "2) नीचे category-wise items में supplier card देखें।",
     v2_steps_buyer_3: "3) Call/WhatsApp से बात करके price + delivery confirm करें।",
@@ -155,7 +399,7 @@ const uiText = {
     v2_steps_supplier_1: "1) OTP से Supplier के रूप में login करें।",
     v2_steps_supplier_2: "2) Supplier Dashboard में प्रोफाइल भरें (business name, phone, address)।",
     v2_steps_supplier_3: "3) Items/services जोड़ें: item name + unit type (per trip/per day/per bag) + price.",
-    v2_steps_supplier_4: "4) Owner/Admin verification के बाद आपकी listing users को दिखेगी।",
+    v2_steps_supplier_4: "4) Owner/Admin verification के बाद आपकी listing खरीदारों को दिखेगी।",
     v2_steps_admin_title: "Owner/Admin",
     v2_steps_admin_1: "1) Allowlisted phone से OTP login करें (Owner/Admin)।",
     v2_steps_admin_2: "2) Admin Dashboard में pending suppliers approve/reject करें।",
@@ -169,7 +413,7 @@ const uiText = {
     v2_admin_prod_desc:
       "Production में Admin role सिर्फ allowlisted नंबरों के लिए है। Admin का काम ऑपरेशन और सुरक्षा है (रोज़मर्रा buyer/supplier use नहीं)।",
     v2_admin_prod_1: "Supplier verification/review: documents देखकर verify/reject करें।",
-    v2_admin_prod_2: "Suspicious suppliers/users को block/suspend करें।",
+    v2_admin_prod_2: "संदिग्ध सप्लायरों/खरीदारों को ब्लॉक/निलंबित करें।",
     v2_admin_prod_3: "WhatsApp/Call enable/disable जैसी owner settings नियंत्रित करें।",
     v2_admin_prod_note:
       "Note: Production में `OTP_EXPOSE_IN_RESPONSE=0` रखें और OTP delivery provider (SMS/WhatsApp) configure करें।",
@@ -177,7 +421,7 @@ const uiText = {
     v2_home_step_1: "श्रेणी चुनें",
     v2_home_step_2: "सप्लायर कार्ड देखें",
     v2_home_step_3: "Call/WhatsApp करें",
-    home_logged_in_as: "लॉगिन यूज़र:",
+    home_logged_in_as: "लॉगिन:",
     home_booking_mode: "बुकिंग: Call + WhatsApp",
     home_verified_chip: "Verified local network",
     home_search_title: "तुरंत खोजें और बुक करें",
@@ -208,7 +452,7 @@ const uiText = {
     home_available_desc: "सीधा फोन करने के लिए Call दबाएं या WhatsApp से बुकिंग शुरू करें।",
     home_results_title: "Searched Suppliers / Items",
     home_results_desc: "Keyword या Voice search के बाद relevant suppliers यहां ऊपर दिखेंगे।",
-    home_search_prompt: "ऊपर search box से keyword/voice search करें, तब results यहां दिखेंगे।",
+    home_search_prompt: "ऊपर खोज बॉक्स में शब्द या आवाज़ से खोजें, तब परिणाम यहां दिखेंगे।",
     home_three_col_title: "Top Categories",
     home_three_col_desc: "हर category के top 2-3 items यहां default दिखते हैं।",
     home_col_vehicle_title: "Book Vehicle",
@@ -235,7 +479,7 @@ const uiText = {
     home_filter_pesticide: "Pesticide",
     home_filter_tool: "Farm Tools",
     home_disclaimer_title: "Important Disclaimer",
-    home_disclaimer_desc: "User, Buyer और Supplier सभी के लिए safety और fraud-control disclaimers लागू हैं।",
+    home_disclaimer_desc: "खरीदार, सप्लायर और एडमिन सभी के लिए सुरक्षा और धोखाधड़ी-नियंत्रण नियम लागू हैं।",
     home_disclaimer_btn: "View Full Disclaimer",
     home_console_title: "लाइव एक्टिविटी कंसोल",
     home_console_desc: "खोज, कॉल और बुकिंग के दौरान API रिस्पॉन्स ऊपर results card में दिखेगा।",
@@ -270,6 +514,12 @@ const uiText = {
 
     category_all: "सभी श्रेणियां",
     category_other: "अन्य",
+    category_browse_desc: "इस श्रेणी में उपलब्ध सप्लायर और सेवाएं देखें।",
+    category_enabled: "सक्रिय",
+    category_disabled: "बंद",
+    category_enable: "श्रेणी चालू करें",
+    category_disable: "श्रेणी बंद करें",
+    category_load_failed: "श्रेणियां लोड नहीं हो सकीं। कृपया फिर से कोशिश करें।",
     select_category: "श्रेणी चुनें",
     home_contact_hidden: "छुपा हुआ",
     coming_soon_suffix: " (Coming Soon)",
@@ -321,28 +571,48 @@ const uiText = {
     stat_3: "WhatsApp संपर्क",
     point_1: "नेवबार में आपकी भूमिका (Role) तुरंत दिखाई देगी",
     point_2: "सप्लायर से सीधा Call या WhatsApp बुकिंग संभव",
-    point_3: "User, Supplier, Admin सभी workflows और free stack समर्थित",
+    point_3: "खरीदार, सप्लायर और एडमिन के सभी कार्यों के लिए free stack समर्थित",
     form_title: "लॉगिन",
-    form_desc: "Buyer, Supplier और Owner/Admin के लिए सिर्फ मोबाइल नंबर और OTP लॉगिन उपयोग करें।",
-    otp_title: "Phone OTP Login (User/Supplier/Admin)",
+    form_desc: "खरीदार, सप्लायर और Owner/Admin के लिए सिर्फ मोबाइल नंबर और OTP लॉगिन उपयोग करें।",
+    otp_title: "मोबाइल OTP लॉगिन (खरीदार/सप्लायर/Admin)",
     otp_desc: "Email की जरूरत नहीं। फोन नंबर डालें, OTP लें और लॉगिन करें।",
     otp_admin_note: "Owner/Admin लॉगिन सिर्फ allowlisted नंबरों पर सक्षम है।",
     v2_login_title: "लॉगिन (OTP)",
-    v2_login_subtitle: "सिर्फ मोबाइल नंबर डालें। OTP आएगा।",
-    v2_login_phone_label: "मोबाइल नंबर",
+    v2_login_subtitle: "पहले अपनी भूमिका चुनें। फिर ईमेल पर OTP भेजेंगे।",
     v2_login_role_question: "आप कौन हैं?",
-    v2_login_role_buyer: "Buyer",
-    v2_login_role_supplier: "Supplier",
-    v2_login_role_admin: "Admin",
+    v2_login_role_buyer: "खरीदार",
+    v2_login_role_supplier: "सप्लायर",
+    v2_login_role_admin: "एडमिन",
+    v2_login_email_label: "ईमेल पता",
     v2_login_otp_label: "OTP",
+    otp_email_placeholder: "you@example.com",
+    otp_role_user: "खरीदार",
+    otp_role_supplier: "सप्लायर",
+    otp_role_admin: "एडमिन",
     otp_phone_placeholder: "फोन नंबर",
-    otp_role_user: "Buyer/User",
-    otp_role_supplier: "Supplier",
-    otp_role_admin: "Owner/Admin",
+    otp_step_role: "भूमिका",
+    otp_step_email: "ईमेल",
+    otp_step_verify: "OTP",
+    otp_role_helper: "आगे बढ़ने के लिए अपनी एक भूमिका चुनें।",
+    otp_email_admin_note: "एडमिन लॉगिन केवल allowlisted ईमेल पतों पर सक्षम है।",
+    otp_selected_role_badge: "चुनी गई भूमिका: {role}",
+    otp_sent_email_badge: "OTP भेजा गया: {email}",
+    otp_continue_btn: "आगे बढ़ें",
+    otp_change_role_btn: "भूमिका बदलें",
+    otp_change_email_btn: "ईमेल बदलें",
+    otp_send_email_btn: "ईमेल पर OTP भेजें",
+    otp_sending_btn: "भेजा जा रहा है...",
+    otp_verifying_btn: "सत्यापित हो रहा है...",
+    otp_resend_btn: "OTP फिर से भेजें",
     otp_request_btn: "Get OTP",
-    otp_code_placeholder: "Enter OTP",
-    otp_verify_btn: "Verify OTP & Login",
+    otp_code_placeholder: "4 अंकों का OTP दर्ज करें",
+    otp_verify_btn: "OTP सत्यापित करें और लॉगिन करें",
     otp_hint: "Demo OTP स्क्रीन पर दिखेगा।",
+    otp_email_hint: "OTP आपके ईमेल पर भेजा जाएगा।",
+    otp_role_required: "आगे बढ़ने से पहले अपनी भूमिका चुनें।",
+    otp_email_required: "कृपया सही ईमेल पता दर्ज करें।",
+    otp_email_sent: "OTP ईमेल भेजा गया। अपना इनबॉक्स (या Spam फ़ोल्डर) देखें।",
+    admin_email_not_allowed: "Admin लॉगिन के लिए allowlisted ईमेल का उपयोग करें।",
     otp_phone_required: "कृपया सही फोन नंबर दर्ज करें।",
     otp_code_required: "कृपया OTP दर्ज करें।",
     otp_requested: "OTP भेजा गया। Demo OTP: {otp}",
@@ -350,7 +620,7 @@ const uiText = {
     login_demo_title: "लोकल डेमो लॉगिन",
     login_demo_desc: "make demo-ready के बाद इन मोबाइल नंबरों से OTP टेस्ट करें:",
     login_demo_admin: "Admin: 9000000001",
-    login_demo_user: "Buyer/User: 9000000002",
+    login_demo_user: "खरीदार: 9000000002",
     login_demo_supplier_1: "Supplier 1: 9000000003",
     login_demo_supplier_2: "Supplier 2: 9000000004",
     login_demo_password_hint: "OTP request response में demo OTP दिखता है।",
@@ -369,7 +639,7 @@ const uiText = {
     register_password_label: "पासवर्ड",
     register_password_placeholder: "नया पासवर्ड बनाएं",
     register_role_label: "भूमिका (Role)",
-    register_role_user: "User (ग्राहक)",
+    register_role_user: "खरीदार",
     register_role_supplier: "Supplier (विक्रेता)",
     register_role_admin: "Admin (प्रशासन)",
     register_phone_required: "रजिस्ट्रेशन के लिए मोबाइल नंबर जरूरी है।",
@@ -377,17 +647,18 @@ const uiText = {
     register_has_account: "पहले से अकाउंट है?",
     register_login_now: "लॉगिन करें",
     register_panel_title: "अपने काम के हिसाब से सही भूमिका चुनें",
-    register_panel_user_title: "User (ग्राहक)",
+    register_panel_user_title: "खरीदार",
     register_panel_user_desc: "सप्लायर खोजें, बुकिंग बनाएं और तुरंत WhatsApp चैट शुरू करें।",
     register_panel_supplier_title: "Supplier (विक्रेता)",
     register_panel_supplier_desc: "प्रोफाइल बनाएं, रेट सहित सेवाएं जोड़ें और बुकिंग संभालें।",
     register_panel_admin_title: "Admin (प्रशासन)",
     register_panel_admin_desc: "सप्लायर अप्रूवल, नई कैटेगरी और पूरी गतिविधि मॉनिटर करें।",
     register_panel_note_title: "Note",
-    register_panel_note_desc: "Public registration में Buyer/User और Supplier roles ही दिखाए जाते हैं।",
+    register_panel_note_desc: "सार्वजनिक रजिस्ट्रेशन में केवल खरीदार और सप्लायर भूमिकाएं दिखती हैं।",
 
     profile_title: "प्रोफाइल सेटिंग्स",
-    profile_desc: "नाम, ईमेल और पासवर्ड अपडेट करें। यह विकल्प User, Supplier और Admin सभी के लिए है।",
+    profile_desc: "नाम, ईमेल और पासवर्ड अपडेट करें। यह सुविधा खरीदार, सप्लायर और एडमिन सभी के लिए है।",
+    profile_page_hint: "अपने खाते की जानकारी बदलने के लिए ऊपर प्रोफाइल बटन खोलें।",
     profile_name_label: "नाम",
     profile_name_placeholder: "अपना नाम",
     profile_email_label: "ईमेल",
@@ -395,26 +666,26 @@ const uiText = {
     profile_phone_label: "मोबाइल नंबर",
     profile_phone_placeholder: "10-digit mobile number",
     profile_password_label: "नया पासवर्ड (optional)",
-    profile_password_placeholder: "खाली छोड़ें अगर पासवर्ड नहीं बदलना",
+    profile_password_placeholder: "पासवर्ड नहीं बदलना हो तो खाली छोड़ें",
     profile_save_btn: "प्रोफाइल सेव करें",
     profile_close_btn: "बंद करें",
 
-    supplier_dash_title: "Supplier डैशबोर्ड",
+    supplier_dash_title: "सप्लायर डैशबोर्ड",
     supplier_dash_subtitle:
-      "WhatsApp नंबर सहित प्रोफाइल पूरी करें, सेवाओं का रेट जोड़ें और आने वाली बुकिंग रिक्वेस्ट देखें।",
-    supplier_profile_title: "Supplier प्रोफाइल",
-    supplier_profile_desc: "Admin approval के बाद यह प्रोफाइल यूज़र्स को दिखेगी।",
+      "WhatsApp नंबर सहित प्रोफाइल पूरी करें, सेवाओं की कीमत जोड़ें और नई बुकिंग रिक्वेस्ट देखें।",
+    supplier_profile_title: "सप्लायर प्रोफाइल",
+    supplier_profile_desc: "एडमिन की मंज़ूरी के बाद यह प्रोफाइल खरीदारों को दिखेगी।",
     supplier_profile_business_placeholder: "व्यवसाय का नाम",
     supplier_profile_phone_placeholder: "फोन नंबर (WhatsApp चालू)",
     supplier_profile_address_placeholder: "व्यवसाय का पता",
     supplier_profile_save_btn: "प्रोफाइल सेव करें",
     supplier_profile_saved_with_id: "प्रोफाइल सेव हो गई। Admin approval के लिए Supplier ID: {supplierId}",
     supplier_service_title: "सेवा और कीमत जोड़ें",
-    supplier_service_desc: "Item name/details/variant और 2-3 फोटो जोड़ें ताकि यूज़र आपकी लिस्टिंग साफ देखें।",
-    supplier_service_category_placeholder: "Category ID (जैसे 2)",
+    supplier_service_desc: "आइटम का नाम, विवरण, प्रकार और ज़्यादा से ज़्यादा 3 फोटो जोड़ें ताकि खरीदारों को साफ जानकारी मिले।",
+    supplier_service_category_placeholder: "श्रेणी चुनें",
     supplier_service_item_name_placeholder: "आइटम नाम (जैसे PPC Cement)",
     supplier_service_item_variant_placeholder: "वैरायटी / यूनिट (जैसे: 50kg bag, प्रति ट्रिप, प्रति दिन)",
-    supplier_service_item_details_placeholder: "आइटम विवरण (optional)",
+    supplier_service_item_details_placeholder: "आइटम का विवरण (वैकल्पिक)",
     supplier_service_price_placeholder: "कीमत",
     supplier_service_price_unit_placeholder: "कीमत किसके हिसाब से?",
     unit_keep_current: "यूनिट (जैसा है वैसा रखें)",
@@ -428,78 +699,145 @@ const uiText = {
     unit_per_day: "प्रति दिन",
     unit_per_hour: "प्रति घंटा",
     unit_fixed: "फिक्स्ड",
-    supplier_service_availability_placeholder: "उपलब्धता (available/on request)",
-    supplier_service_photo_1_placeholder: "Photo URL 1",
-    supplier_service_photo_2_placeholder: "Photo URL 2 (optional)",
-    supplier_service_photo_3_placeholder: "Photo URL 3 (optional)",
+    supplier_service_availability_placeholder: "उपलब्धता (तुरंत उपलब्ध / अनुरोध पर)",
+    supplier_service_photo_1_placeholder: "फोटो URL 1",
+    supplier_service_photo_2_placeholder: "फोटो URL 2 (वैकल्पिक)",
+    supplier_service_photo_3_placeholder: "फोटो URL 3 (वैकल्पिक)",
     supplier_service_add_btn: "सेवा जोड़ें",
-    supplier_manage_title: "जुड़े हुए रिकॉर्ड एडिट करें",
-    supplier_manage_desc: "अपने पुराने Supplier प्रोफाइल और जोड़ी गई सेवाएं ID से अपडेट करें।",
+    supplier_manage_title: "अपने रिकॉर्ड प्रबंधित करें",
+    supplier_manage_desc: "अपने पुराने सप्लायर प्रोफाइल और सेवाओं को ID से अपडेट करें।",
     supplier_manage_load_profiles_btn: "मेरे प्रोफाइल लोड करें",
-    supplier_manage_supplier_id_placeholder: "Supplier ID",
-    supplier_manage_update_profile_btn: "Supplier प्रोफाइल अपडेट करें",
+    supplier_manage_supplier_id_placeholder: "सप्लायर ID",
+    supplier_manage_update_profile_btn: "सप्लायर प्रोफाइल अपडेट करें",
     supplier_manage_load_services_btn: "मेरी सेवाएं लोड करें",
-    supplier_manage_service_id_placeholder: "Service ID",
+    supplier_manage_service_id_placeholder: "सेवा ID",
     supplier_manage_update_service_btn: "सेवा अपडेट करें",
     supplier_manage_delete_service_btn: "सेवा हटाएं",
-    supplier_activity_title: "Supplier गतिविधि",
-    supplier_activity_desc: "प्रोफाइल/सेवा अपडेट का API रिस्पॉन्स यहां देखें।",
+    supplier_activity_title: "सप्लायर गतिविधि",
+    supplier_activity_desc: "प्रोफाइल और सेवाओं के अपडेट का जवाब यहां देखें।",
     supplier_activity_waiting: "रिस्पॉन्स यहां दिखेगा...",
+    supplier_no_profiles: "अभी कोई सप्लायर प्रोफाइल नहीं है।",
+    supplier_no_services: "अभी कोई सेवा लिस्टिंग नहीं है।",
+    supplier_no_bookings: "अभी कोई बुकिंग रिक्वेस्ट नहीं है।",
+    supplier_buyer_leads_tab: "खरीदार अनुरोध",
+    supplier_buyer_leads_title: "खरीदारों की जरूरतें",
+    supplier_buyer_leads_desc: "स्वीकृत अनुरोध देखें और अनुमति मिलने पर खरीदार से संपर्क करें।",
+    supplier_buyer_leads_empty: "अभी कोई स्वीकृत खरीदार अनुरोध नहीं है।",
+    supplier_buyer_leads_load_error: "खरीदार अनुरोध लोड नहीं हो सके।",
     supplier_incoming_title: "आने वाली बुकिंग रिक्वेस्ट",
-    supplier_incoming_desc: "यूज़र्स की नई बुकिंग रिक्वेस्ट यहां देखें।",
+    supplier_incoming_desc: "खरीदारों की नई बुकिंग रिक्वेस्ट यहां देखें।",
     supplier_refresh_btn: "रिफ्रेश",
-    supplier_tab_setup: "Setup",
-    supplier_tab_manage: "Manage Records",
-    supplier_tab_bookings: "Bookings",
-    supplier_manage_tab_profiles: "Supplier Profiles",
-    supplier_manage_tab_services: "Supplier Services",
+    supplier_tab_setup: "सेटअप",
+    supplier_tab_manage: "रिकॉर्ड प्रबंधन",
+    supplier_tab_bookings: "बुकिंग",
+    supplier_manage_tab_profiles: "सप्लायर प्रोफाइल",
+    supplier_manage_tab_services: "सप्लायर सेवाएं",
 
     admin_dash_title: "Admin कंट्रोल टॉवर",
     admin_dash_desc: "सप्लायर अप्रूवल, नई कैटेगरी और सभी बुकिंग गतिविधियां एक ही स्क्रीन से मैनेज करें।",
-    admin_approval_title: "Supplier अप्रूवल",
-    admin_approval_desc: "वेरिफिकेशन के बाद Supplier ID डालकर approve करें।",
-    admin_supplier_id_placeholder: "Supplier ID",
-    admin_approve_btn: "Approve करें",
-    admin_category_title: "नई Category जोड़ें",
+    admin_approval_title: "सप्लायर की मंज़ूरी",
+    admin_approval_desc: "जांच के बाद सप्लायर ID दर्ज करके मंज़ूरी दें।",
+    admin_supplier_id_placeholder: "सप्लायर ID",
+    admin_approve_btn: "मंज़ूरी दें",
+    admin_category_title: "नई श्रेणी जोड़ें",
     admin_category_desc: "मार्केटप्लेस विस्तार के लिए नई श्रेणी बनाएं।",
-    admin_category_placeholder: "Category नाम",
-    admin_category_btn: "Category बनाएं",
-    admin_block_title: "Supplier Block/Unblock",
-    admin_block_desc: "खराब रेटिंग या खराब सेवा पर Supplier को block करें, सुधार होने पर unblock करें।",
-    admin_block_btn: "Block करें",
-    admin_unblock_btn: "Unblock करें",
-    admin_delete_title: "Delete Supplier/User",
-    admin_delete_desc: "जरूरत होने पर Supplier ID या User ID हटाएं। यह action permanent है।",
-    admin_user_id_placeholder: "User ID",
-    admin_delete_supplier_btn: "Delete Supplier",
-    admin_delete_user_btn: "Delete User",
-    admin_delete_supplier_confirm: "क्या आप इस Supplier को permanent delete करना चाहते हैं?",
-    admin_delete_user_confirm: "क्या आप इस User को permanent delete करना चाहते हैं?",
+    admin_category_placeholder: "श्रेणी का नाम",
+    admin_category_btn: "श्रेणी बनाएं",
+    admin_category_manage_title: "श्रेणियां चालू या बंद करें",
+    admin_category_enabled: "श्रेणी '{category}' चालू की गई।",
+    admin_category_disabled: "श्रेणी '{category}' बंद की गई।",
+    admin_block_title: "सप्लायर ब्लॉक / अनब्लॉक",
+    admin_block_desc: "खराब सेवा पर सप्लायर को ब्लॉक करें और सुधार के बाद अनब्लॉक करें।",
+    admin_block_btn: "ब्लॉक करें",
+    admin_unblock_btn: "अनब्लॉक करें",
+    admin_delete_title: "सप्लायर / अकाउंट हटाएं",
+    admin_delete_desc: "ज़रूरत होने पर सप्लायर प्रोफाइल या अकाउंट ID हटाएं। यह कार्रवाई स्थायी है।",
+    admin_user_id_placeholder: "अकाउंट ID",
+    admin_delete_supplier_btn: "सप्लायर हटाएं",
+    admin_delete_user_btn: "अकाउंट हटाएं",
+    admin_delete_supplier_confirm: "क्या आप इस सप्लायर को स्थायी रूप से हटाना चाहते हैं?",
+    admin_delete_user_confirm: "क्या आप इस अकाउंट को स्थायी रूप से हटाना चाहते हैं?",
     admin_pending_btn: "Pending Suppliers",
     admin_all_bookings_btn: "सभी बुकिंग",
     admin_pending_empty: "कोई pending supplier नहीं है।",
+    admin_no_bookings: "अभी कोई बुकिंग नहीं है।",
+    admin_no_users: "अभी कोई अकाउंट नहीं है।",
     admin_pending_hint: "Approve/Block के लिए नीचे दिखा Supplier ID ही उपयोग करें:",
     admin_pending_item: "Supplier ID: {supplierId} | नाम: {businessName} | फोन: {phone}",
-    admin_tab_operations: "Supplier Ops",
-    admin_tab_configuration: "Configuration",
-    admin_tab_data: "Data & Moderation",
+    admin_tab_operations: "सप्लायर प्रबंधन",
+    admin_tab_configuration: "सेटिंग और श्रेणियां",
+    admin_tab_data: "डेटा और नियंत्रण",
     admin_contact_controls_title: "संपर्क नियंत्रण",
-    admin_contact_controls_desc: "Owner यहां से Call/WhatsApp buttons, phone visibility, और support नंबर सेट कर सकता है।",
-    admin_setting_show_phone: "Supplier का फोन दिखाएं",
-    admin_setting_enable_call: "Call button ON",
-    admin_setting_enable_whatsapp: "WhatsApp button ON",
-    admin_support_contacts_title: "Public Support नंबर",
-    admin_support_contacts_desc: "Home और top strip में दिखने वाले support contacts. Production में सही नंबर रखें।",
-    admin_support_email_placeholder: "Support email (जैसे support@example.com)",
-    admin_support_phone_placeholder: "Support phone (जैसे +91-9000000000)",
-    admin_support_whatsapp_placeholder: "Support WhatsApp (जैसे +91-9000000000)",
-    admin_settings_load_btn: "Settings लोड करें",
-    admin_settings_save_btn: "Settings सेव करें",
-    admin_settings_loaded: "Settings लोड हो गई।",
-    admin_settings_saved: "Settings सेव हो गई।",
-    admin_data_tab_pending: "Pending Suppliers",
-    admin_data_tab_bookings: "All Bookings",
-    admin_data_tab_delete: "Delete IDs",
+    admin_contact_controls_desc: "कॉल, WhatsApp, फोन नंबर की दृश्यता और सहायता संपर्क नियंत्रित करें।",
+    admin_setting_show_phone: "सप्लायर का फोन दिखाएं",
+    admin_setting_enable_call: "कॉल बटन चालू करें",
+    admin_setting_enable_whatsapp: "WhatsApp बटन चालू करें",
+    admin_support_contacts_title: "सार्वजनिक सहायता संपर्क",
+    admin_support_contacts_desc: "ये संपर्क होम और ऊपर की पट्टी में दिखते हैं। प्रोडक्शन में सही नंबर रखें।",
+    admin_support_email_placeholder: "सहायता ईमेल (जैसे support@example.com)",
+    admin_support_phone_placeholder: "सहायता फोन (जैसे +91-9000000000)",
+    admin_support_whatsapp_placeholder: "सहायता WhatsApp (जैसे +91-9000000000)",
+    admin_settings_load_btn: "सेटिंग लोड करें",
+    admin_settings_save_btn: "सेटिंग सेव करें",
+    admin_settings_loaded: "सेटिंग लोड हो गई।",
+    admin_settings_saved: "सेटिंग सेव हो गई।",
+    admin_data_tab_accounts: "खाते (खरीदार/सप्लायर)",
+    admin_data_tab_suppliers: "सभी सप्लायर",
+    admin_data_tab_pending: "लंबित सप्लायर",
+    admin_data_tab_bookings: "सभी बुकिंग",
+    admin_data_tab_requirements: "खरीदार अनुरोध",
+    admin_data_tab_delete: "रिकॉर्ड हटाएं",
+    admin_requirements_title: "खरीदारों के अनुरोध",
+    admin_requirements_desc: "स्वीकृत अनुरोध सप्लायरों को दिखेंगे; संपर्क केवल खरीदार की अनुमति पर साझा होगा।",
+    admin_requirements_load_btn: "अनुरोध लोड करें",
+    admin_requirements_empty: "कोई खरीदार अनुरोध नहीं है।",
+    admin_requirement_approve: "स्वीकृत करें",
+    admin_requirement_reject: "अस्वीकार करें",
+    admin_requirement_delete: "हटाएं",
+    admin_requirement_status_saved: "अनुरोध {leadId} की स्थिति {status} कर दी गई।",
+    admin_requirement_delete_confirm: "क्या आप इस खरीदार अनुरोध को स्थायी रूप से हटाना चाहते हैं?",
+    admin_manage_users_title: "अकाउंट प्रबंधन",
+    admin_manage_users_desc: "सभी खरीदार और सप्लायर खाते देखें, जोड़ें, एडिट करें, ब्लॉक करें या हटाएं।",
+    admin_add_user_form_title: "नया खाता जोड़ें",
+    admin_edit_user_form_title: "खाता #{id} एडिट करें",
+    admin_managed_user_name_placeholder: "नाम",
+    admin_managed_user_email_placeholder: "ईमेल (वैकल्पिक)",
+    admin_managed_user_phone_placeholder: "फोन नंबर (वैकल्पिक)",
+    admin_managed_role_user: "खरीदार",
+    admin_managed_role_supplier: "सप्लायर",
+    admin_create_update_user_btn: "खाता सेव करें",
+    admin_load_users_btn: "सभी अकाउंट लोड करें",
+    admin_user_filter_placeholder: "नाम, ईमेल, फोन या भूमिका से खोजें",
+    admin_cancel_edit_btn: "रद्द करें",
+    admin_edit_btn: "एडिट",
+    admin_delete_btn: "हटाएं",
+    admin_status_active: "सक्रिय",
+    admin_status_blocked: "ब्लॉक",
+    admin_status_approved: "स्वीकृत",
+    admin_status_pending: "लंबित",
+    admin_user_saved: "खाता #{id} सेव किया गया।",
+    admin_supplier_saved: "सप्लायर #{id} सेव किया गया।",
+    admin_load_suppliers_btn: "सभी सप्लायर लोड करें",
+    admin_no_suppliers_found: "कोई सप्लायर नहीं मिला।",
+    admin_add_supplier_form_title: "नया सप्लायर जोड़ें",
+    admin_edit_supplier_form_title: "सप्लायर #{id} एडिट करें",
+    admin_supplier_owner_email_placeholder: "ओनर का ईमेल (वैकल्पिक)",
+    admin_block_user_id_placeholder: "अकाउंट ID",
+    admin_block_user_btn: "अकाउंट ब्लॉक करें",
+    admin_unblock_user_btn: "अकाउंट अनब्लॉक करें",
+    admin_add_supplier_title: "सप्लायर",
+    admin_add_supplier_desc: "सभी सप्लायर देखें, जोड़ें, एडिट करें, स्वीकृत करें या ब्लॉक/हटाएं।",
+    admin_supplier_owner_name_placeholder: "ओनर का नाम",
+    admin_supplier_owner_phone_placeholder: "ओनर का फोन (वैकल्पिक)",
+    admin_supplier_business_placeholder: "व्यवसाय का नाम",
+    admin_supplier_phone_placeholder: "सप्लायर का संपर्क फोन",
+    admin_supplier_address_placeholder: "सप्लायर का पता",
+    admin_create_approved_supplier_btn: "सप्लायर सेव करें",
+    admin_delete_item_title: "सप्लायर की लिस्टिंग हटाएं",
+    admin_delete_item_desc: "किसी सप्लायर की लिस्टिंग हटाने के लिए सेवा ID दर्ज करें।",
+    admin_item_id_placeholder: "आइटम / सेवा ID",
+    admin_delete_item_btn: "आइटम हटाएं",
+    profile_page_hint: "Open the Profile button above to edit your account details.",
   },
   english: {
     nav_home: "Home",
@@ -516,6 +854,7 @@ const uiText = {
     global_tags_label: "Quick tags:",
     global_search_empty: "Please enter a keyword or sentence.",
     global_search_running: "Searching: {query}",
+    global_search_failed: "Search failed. Please try again.",
     global_search_redirect: "Opening search...",
     global_voice_listening: "Listening... speak now",
     global_voice_detected: "Detected: {query}",
@@ -529,18 +868,18 @@ const uiText = {
     top_strip_phone: "Call:",
 
     role_guest: "Guest",
-    role_user: "User",
+    role_user: "Buyer",
     role_supplier: "Supplier",
     role_admin: "Admin",
     auth_session_expired: "Session expired or invalid. Please log in again.",
     auth_account_blocked: "Your account is blocked by admin.",
-    buyer_action_only: "This action is available only for Buyer/User or Admin.",
+    buyer_action_only: "This action is available only for Buyer or Admin.",
     admin_phone_not_allowed: "Use an allowlisted phone number for Admin login.",
     admin_auth_required: "This action is available only for Admin login.",
     supplier_auth_required: "This action is available for Supplier/Admin login only.",
     error_supplier_id_required: "Please enter a Supplier ID.",
     error_service_id_required: "Please enter a Service ID.",
-    error_user_id_required: "Please enter a User ID.",
+    error_user_id_required: "Please enter an account ID.",
     error_category_name_required: "Please enter a category name.",
     error_invalid_category_id: "Please enter a valid category ID.",
     error_invalid_price: "Please enter a valid price.",
@@ -549,13 +888,199 @@ const uiText = {
     error_supplier_service_update_fields_required:
       "Provide at least one field (item/category/price/availability/photo).",
     error_item_name_or_details_required: "Item name is required.",
+    error_managed_user_required: "Enter the account name and either an email or phone number.",
+    error_managed_supplier_required: "Fill in all supplier details.",
+    supplier_item_saved: "Item saved. New item ID: {serviceId}",
+    supplier_item_deleted: "Item ID {serviceId} was deleted.",
+    result_request_failed: "Request failed.",
+    result_done: "Done.",
+    result_login_success: "Login successful. Redirecting…",
+    result_record_saved: "Saved. ID: {id}",
+    result_booking_created: "Booking created: #{bookingId}",
+    result_count: "Results: {count}",
+    api_supplier_approved: "Supplier approved.",
+    api_supplier_blocked: "Supplier blocked.",
+    api_supplier_unblocked: "Supplier unblocked.",
+    api_supplier_deleted: "Supplier deleted.",
+    api_requirement_deleted: "Buyer request deleted.",
+    api_user_deleted: "Account deleted.",
+    api_user_blocked: "Account blocked.",
+    api_user_unblocked: "Account unblocked.",
+    api_supplier_item_deleted: "Supplier item deleted.",
+    api_supplier_service_deleted: "Supplier service deleted.",
+    api_category_created: "Category created.",
+    api_category_updated: "Category updated.",
+    api_category_exists: "Category already exists.",
+    api_category_not_found: "Category not found.",
+    api_supplier_not_found: "Supplier not found.",
+    api_supplier_unavailable: "Supplier not found, not approved, or blocked.",
+    api_supplier_call_disabled: "Supplier call is disabled by owner.",
+    api_supplier_profile_not_found: "Supplier profile not found.",
+    api_supplier_service_not_found: "Supplier service not found.",
+    api_invalid_category: "Invalid category.",
+    api_category_coming_soon: "Category is coming soon.",
+    api_admin_self_delete: "Admin cannot delete own account.",
+    api_admin_self_block: "Admin cannot block own account.",
+    api_role_invalid: "Role must be Buyer or Supplier.",
+    api_invalid_email: "Please enter a valid email address.",
+    api_invalid_otp: "Invalid OTP. Please check and try again.",
+    api_otp_expired: "OTP has expired. Please request a new OTP.",
+    api_otp_not_requested: "Please request an OTP first.",
+    api_otp_too_many_attempts: "Too many invalid OTP attempts. Request a new OTP.",
+    api_otp_retry_after: "OTP was recently requested. Please retry after {seconds} seconds.",
+    api_admin_email_blocked: "Admin access is not allowed for this email.",
+    api_email_otp_not_configured: "Email OTP delivery is not configured yet.",
+    api_email_otp_failed: "Failed to send email OTP. Please try again.",
+    api_email_otp_console_blocked: "Console email OTP delivery is not allowed in production.",
+    api_account_blocked: "Account is blocked by admin.",
+    api_email_role_conflict: "This email is already registered as {role}. Please log in with the same role.",
+    api_requirement_phone_required: "A phone number is required when you opt in to contact.",
+    api_requirement_too_many_requests: "Too many requests. Please wait before submitting again.",
+    api_requirement_not_found: "Requirement not found.",
+    api_supplier_not_approved: "Your supplier profile is not approved yet.",
 
     home_badge: "Verified Rural Marketplace",
     home_title: "Find trusted local suppliers and book vehicles nearby",
     home_desc:
       "GraminHub helps you discover building materials and vehicle services from verified local suppliers. More categories are coming soon.",
-    v2_home_title: "What do you need?",
-    v2_home_subtitle: "Pick a category or type your need. Then call or WhatsApp the supplier.",
+    v2_home_title: "Every need of your village, now in one place!",
+    v2_home_subtitle: "Find building materials, vehicles, agriculture products and rental services near you.",
+    buyer_requirement_title: "Tell us what you need",
+    buyer_requirement_desc: "Suppliers can contact you after your request is approved.",
+    buyer_requirement_text_placeholder: "Describe what you need in at least 3 characters.",
+    buyer_requirement_location_placeholder: "Village or district (optional)",
+    buyer_requirement_name_placeholder: "Your name (required for guests)",
+    buyer_requirement_phone_placeholder: "Phone number (optional)",
+    buyer_requirement_opt_in: "I consent to suppliers contacting me at the phone number provided.",
+    buyer_requirement_call: "Allow calls",
+    buyer_requirement_whatsapp: "Allow WhatsApp",
+    buyer_requirement_submit: "Send request",
+    buyer_requirement_submitted: "Your request was sent. Reference ID: {leadId}",
+    buyer_requirement_text_required: "Describe your requirement in at least 3 characters.",
+    buyer_requirement_name_required: "Enter your name to send a guest request.",
+    buyer_requirement_phone_required: "A phone number is required when you opt in to contact.",
+    buyer_my_requests_title: "My Requests",
+    buyer_my_requests_load: "Load My Requests",
+    buyer_requirements_empty: "You have not submitted any requests yet.",
+    buyer_requirement_login_required: "Log in as a buyer to view your requests.",
+    buyer_requirement_delete: "Cancel request",
+    buyer_requirement_delete_confirm: "Permanently delete this request?",
+    buyer_requirement_deleted: "Request cancelled.",
+    buyer_requirement_status: "Status",
+    buyer_requirement_contacts_unavailable: "Contact details are currently unavailable.",
+    lead_status_pending: "Pending review",
+    lead_status_open: "Legacy / open",
+    lead_status_approved: "Approved",
+    lead_status_rejected: "Rejected",
+    nav_categories: "Categories",
+    nav_how_it_works: "How It Works",
+    nav_contact: "Contact",
+    footer_explore: "Explore",
+    footer_account: "Account",
+    footer_description: "A trusted marketplace for discovering local suppliers, vehicles and rental services.",
+    footer_privacy: "Privacy Policy",
+    footer_terms: "Terms & Disclaimer",
+    footer_register_supplier: "Register as Supplier",
+    footer_dashboard: "Dashboard",
+    home_marketplace_badge: "India's rural marketplace",
+    home_categories_heading: "Main Categories",
+    home_local_suppliers: "Local suppliers",
+    home_popular_suppliers: "Popular Suppliers / Services",
+    home_how_heading: "Booking in 3 easy steps",
+    home_step_1_title: "Search your need",
+    home_step_1_desc: "Search by keyword, category or location.",
+    home_step_2_title: "View local suppliers",
+    home_step_2_desc: "Compare items, prices and supplier details.",
+    home_step_3_title: "Call or WhatsApp",
+    home_step_3_desc: "Confirm availability and booking directly with the supplier.",
+    home_supplier_network: "Supplier Network",
+    home_supplier_cta_title: "Add your shop on GraminHub",
+    home_supplier_cta_desc: "Both options are equally easy — register online yourself or send details on WhatsApp.",
+    home_login_supplier: "Supplier Login",
+    wa_reg_kicker: "Not comfortable filling forms? No problem!",
+    wa_reg_badge: "Option 2 · Easy Assisted",
+    wa_reg_title: "Add your shop on WhatsApp",
+    wa_reg_desc: "Just send your shop name, village, and product/service details on WhatsApp. Our team will help add your shop on GraminHub.",
+    wa_reg_steps_title: "What to send?",
+    wa_reg_step_shop: "Shop name",
+    wa_reg_step_village: "Village / Town",
+    wa_reg_step_items: "Products / services available",
+    wa_reg_btn: "Add Shop on WhatsApp",
+    wa_reg_unavailable_notice: "The official WhatsApp number is not configured right now. Please use the fallback contact options below or register online.",
+    wa_reg_fallback_title: "WhatsApp unavailable?",
+    wa_reg_fallback_call: "Call us",
+    wa_reg_fallback_email: "Email us",
+    wa_reg_copy_msg_btn: "Copy message",
+    wa_reg_copy_success: "Message copied! You can paste and send it via SMS or another app.",
+    wa_reg_copy_failed: "Could not copy message. Please call or email us instead.",
+    wa_reg_verification_note: "Your shop will be published on GraminHub only after the required details and verification are completed.",
+    wa_mkt_badge: "Major supplier benefit",
+    wa_mkt_title: "Not just a listing — reach buyers via WhatsApp",
+    wa_mkt_desc: "Direct reach to buyers in your village and nearby areas through village-wise WhatsApp promotional campaigns.",
+    wa_mkt_phase_pill: "Phase 1: Manually approved campaigns",
+    wa_mkt_benefit_1_title: "Village-wise promotions",
+    wa_mkt_benefit_1_desc: "Team-approved WhatsApp campaigns reaching buyers across nearby villages.",
+    wa_mkt_benefit_2_title: "Offers & stock updates",
+    wa_mkt_benefit_2_desc: "Easily share new items, seasonal offers, and stock availability.",
+    wa_mkt_benefit_3_title: "Automated later",
+    wa_mkt_benefit_3_desc: "Automated campaigns will roll out once the customer opt-in system is ready.",
+    reg_page_heading: "Add your shop on GraminHub",
+    reg_page_subheading: "Choose either easy option below — fill the online form yourself or send details on WhatsApp.",
+    self_reg_option_badge: "Option 1 · Self Registration",
+    self_reg_home_title: "Register with Mobile OTP",
+    self_reg_home_desc: "Pick picture tiles, enter your shop name and village — finish in a few minutes.",
+    self_reg_feat_1: "Mobile number + OTP login",
+    self_reg_feat_2: "Shop name and village",
+    self_reg_feat_3: "Select products/services with picture tiles",
+    self_reg_feat_4: "Add photo and price (optional)",
+    self_reg_title: "Register shop with Mobile OTP",
+    self_reg_tab_supplier: "Shop (OTP)",
+    self_reg_tab_account: "Email / Buyer",
+    self_reg_step1_title: "1. Mobile number + OTP verification",
+    self_reg_otp_verified: "✓ OTP verified",
+    self_reg_owner_name_label: "Your name (optional)",
+    self_reg_send_otp_btn: "Send OTP",
+    self_reg_otp_placeholder: "Enter OTP",
+    self_reg_verify_otp_btn: "Verify OTP",
+    self_reg_step2_title: "2. Shop name and village",
+    self_reg_shop_label: "Shop name",
+    self_reg_shop_placeholder: "e.g. Sharma Building Materials",
+    self_reg_village_label: "Village / Address",
+    self_reg_village_placeholder: "e.g. Rampur, Tehsil...",
+    self_reg_step3_title: "3. Select products / services using picture tiles",
+    self_reg_item_label: "Main product / service name",
+    self_reg_item_placeholder: "e.g. Cement, Sand, Tractor, JCB",
+    self_reg_photo_label: "Shop / product photo",
+    self_reg_price_label: "Price (₹)",
+    self_reg_price_placeholder: "e.g. 380",
+    self_reg_optional_badge: "Optional",
+    self_reg_submit_btn: "Submit shop",
+    self_reg_otp_sent: "OTP sent. Enter the code to verify.",
+    self_reg_otp_sent_demo: "OTP sent (dev code: {otp}). Please enter it.",
+    self_reg_otp_fail_wa_hint: "Could not send OTP. You can also add your shop via WhatsApp below.",
+    self_reg_otp_invalid: "Please enter a valid OTP.",
+    self_reg_otp_required: "Please verify your mobile number + OTP first (or use WhatsApp below).",
+    self_reg_shop_required: "Please enter shop name and village/address (at least 5 characters).",
+    self_reg_photo_disabled: "Photo upload is currently disabled — you can submit without a photo or send it on WhatsApp.",
+    self_reg_photo_selected: "Photo selected — it will upload when you submit.",
+    self_reg_photo_uploaded: "Photo uploaded successfully.",
+    self_reg_photo_failed: "Photo could not be uploaded. You can still submit without it.",
+    self_reg_success: "Thank you! Your shop has been submitted. It will be published on GraminHub only after required details and verification are completed.",
+    self_reg_price_invalid: "Please enter a valid price greater than 0, or leave blank.",
+    home_trust_label: "Trust & Safety",
+    home_trust_heading: "Safe and transparent communication",
+    home_trust_1_title: "Clear information",
+    home_trust_1_desc: "Show phone, price and availability only when available.",
+    home_trust_2_title: "Direct contact",
+    home_trust_2_desc: "Use Call or WhatsApp to confirm details and delivery.",
+    home_trust_3_title: "Payment caution",
+    home_trust_3_desc: "Share payment or OTP only through a trusted workflow.",
+    home_trust_4_title: "Support",
+    home_trust_4_desc: "Contact support by email or phone if you face an issue.",
+    home_clear: "Clear",
+    home_search_suppliers_label: "Search suppliers",
+    v2_results_title: "Search Results",
+    v2_results_desc: "Results matched by keyword, supplier, category or location.",
     v2_home_category_label: "Category",
     v2_home_cat_materials_title: "Building materials",
     v2_home_cat_materials_desc: "Cement • Sand • Stone chips • Steel",
@@ -590,7 +1115,7 @@ const uiText = {
     v2_about_point_1: "Big buttons, simple screens",
     v2_about_point_2: "Direct Call/WhatsApp",
     v2_about_point_3: "Booking status tracking",
-    v2_buyer_title: "How a Buyer/User uses it",
+    v2_buyer_title: "How a Buyer uses GraminHub",
     v2_buyer_step_1: "1) Type your need in the search box (cement, truck, tractor).",
     v2_buyer_step_2: "2) Pick a supplier from the category-wise items below.",
     v2_buyer_step_3: "3) Tap “Call” or “WhatsApp” to talk directly.",
@@ -613,7 +1138,7 @@ const uiText = {
     v2_steps_title: "Step-by-step use case",
     v2_steps_desc:
       "With OTP login, separate registration is not required — your account is created automatically on first OTP request.",
-    v2_steps_buyer_title: "Buyer/User",
+    v2_steps_buyer_title: "Buyer",
     v2_steps_buyer_1: "1) Type your need (or use voice) in the search box on Home.",
     v2_steps_buyer_2: "2) Review supplier cards in the category-wise list.",
     v2_steps_buyer_3: "3) Call/WhatsApp to confirm price and delivery.",
@@ -622,7 +1147,7 @@ const uiText = {
     v2_steps_supplier_1: "1) Log in as Supplier using OTP.",
     v2_steps_supplier_2: "2) Fill Supplier Dashboard profile (business, phone, address).",
     v2_steps_supplier_3: "3) Add items/services: item name + unit type (per trip/per day/per bag) + price.",
-    v2_steps_supplier_4: "4) After Owner/Admin verification, your listing becomes visible to users.",
+    v2_steps_supplier_4: "4) After Owner/Admin verification, your listing becomes visible to buyers.",
     v2_steps_admin_title: "Owner/Admin",
     v2_steps_admin_1: "1) OTP login using an allowlisted phone number.",
     v2_steps_admin_2: "2) Approve/reject pending suppliers in Admin Dashboard.",
@@ -636,7 +1161,7 @@ const uiText = {
     v2_admin_prod_desc:
       "In production, Admin role is only for allowlisted phone numbers. Admin work is operations and safety (not day-to-day buyer/supplier usage).",
     v2_admin_prod_1: "Supplier verification/review: verify or reject after checking documents.",
-    v2_admin_prod_2: "Block/suspend suspicious suppliers/users.",
+    v2_admin_prod_2: "Block or suspend suspicious suppliers and buyers.",
     v2_admin_prod_3: "Control owner settings like enabling/disabling WhatsApp/Call.",
     v2_admin_prod_note:
       "Note: In production, keep `OTP_EXPOSE_IN_RESPONSE=0` and configure an OTP delivery provider (SMS/WhatsApp).",
@@ -644,7 +1169,7 @@ const uiText = {
     v2_home_step_1: "Choose category",
     v2_home_step_2: "See supplier cards",
     v2_home_step_3: "Call/WhatsApp",
-    home_logged_in_as: "Logged in user:",
+    home_logged_in_as: "Logged in as:",
     home_booking_mode: "Booking: Call + WhatsApp",
     home_verified_chip: "Verified local network",
     home_search_title: "Search and Book Instantly",
@@ -702,7 +1227,7 @@ const uiText = {
     home_filter_pesticide: "Pesticide",
     home_filter_tool: "Farm Tools",
     home_disclaimer_title: "Important Disclaimer",
-    home_disclaimer_desc: "Safety and fraud-control disclaimers apply for User, Buyer, and Supplier flows.",
+    home_disclaimer_desc: "Safety and fraud-control rules apply to Buyer, Supplier, and Admin workflows.",
     home_disclaimer_btn: "View Full Disclaimer",
     home_console_title: "Live Activity Console",
     home_console_desc: "API responses appear in the top results card while searching, calling, and booking.",
@@ -737,6 +1262,12 @@ const uiText = {
 
     category_all: "All Categories",
     category_other: "Other",
+    category_browse_desc: "Browse available suppliers and services in this category.",
+    category_enabled: "Enabled",
+    category_disabled: "Disabled",
+    category_enable: "Enable category",
+    category_disable: "Disable category",
+    category_load_failed: "Categories could not be loaded. Please try again.",
     select_category: "Select category",
     home_contact_hidden: "Hidden",
     coming_soon_suffix: " (Coming Soon)",
@@ -788,28 +1319,48 @@ const uiText = {
     stat_3: "WhatsApp Connect",
     point_1: "Your role is shown live in the navbar",
     point_2: "Direct Call and WhatsApp booking with suppliers",
-    point_3: "Supports User, Supplier, Admin workflows on a free stack",
+    point_3: "Supports Buyer, Supplier, and Admin workflows on a free stack",
     form_title: "Login",
     form_desc: "Use phone number + OTP for Buyer, Supplier, and Owner/Admin login.",
-    otp_title: "Phone OTP Login (User/Supplier/Admin)",
+    otp_title: "Phone OTP Login (Buyer/Supplier/Admin)",
     otp_desc: "No email needed. Enter phone, get an OTP, and log in.",
     otp_admin_note: "Owner/Admin login works only for allowlisted phone numbers.",
     v2_login_title: "Login (OTP)",
-    v2_login_subtitle: "Enter your mobile number. You will get an OTP.",
-    v2_login_phone_label: "Mobile number",
+    v2_login_subtitle: "Choose your role first. Then we will send an OTP to your email.",
     v2_login_role_question: "Who are you?",
     v2_login_role_buyer: "Buyer",
     v2_login_role_supplier: "Supplier",
     v2_login_role_admin: "Admin",
+    v2_login_email_label: "Email address",
     v2_login_otp_label: "OTP",
-    otp_phone_placeholder: "Phone number",
-    otp_role_user: "Buyer/User",
+    otp_email_placeholder: "you@example.com",
+    otp_role_user: "Buyer",
     otp_role_supplier: "Supplier",
     otp_role_admin: "Owner/Admin",
+    otp_phone_placeholder: "Phone number",
+    otp_step_role: "Role",
+    otp_step_email: "Email",
+    otp_step_verify: "OTP",
+    otp_role_helper: "Select one role to continue.",
+    otp_email_admin_note: "Admin login works only for allowlisted email addresses.",
+    otp_selected_role_badge: "Selected role: {role}",
+    otp_sent_email_badge: "OTP sent to: {email}",
+    otp_continue_btn: "Continue",
+    otp_change_role_btn: "Change role",
+    otp_change_email_btn: "Change email",
+    otp_send_email_btn: "Send email OTP",
+    otp_sending_btn: "Sending...",
+    otp_verifying_btn: "Verifying...",
+    otp_resend_btn: "Resend OTP",
     otp_request_btn: "Get OTP",
-    otp_code_placeholder: "Enter OTP",
+    otp_code_placeholder: "Enter 4-digit OTP",
     otp_verify_btn: "Verify OTP & Login",
     otp_hint: "Demo OTP appears on screen.",
+    otp_email_hint: "An OTP will be sent to your email.",
+    otp_role_required: "Choose your role before continuing.",
+    otp_email_required: "Enter a valid email address.",
+    otp_email_sent: "Email OTP sent. Check your inbox (or spam folder).",
+    admin_email_not_allowed: "Use an allowlisted email address for Admin login.",
     otp_phone_required: "Please enter a valid phone number.",
     otp_code_required: "Please enter OTP.",
     otp_requested: "OTP issued. Demo OTP: {otp}",
@@ -817,7 +1368,7 @@ const uiText = {
     login_demo_title: "Local Demo Login",
     login_demo_desc: "Test OTP with these phone numbers after running make demo-ready:",
     login_demo_admin: "Admin: 9000000001",
-    login_demo_user: "Buyer/User: 9000000002",
+    login_demo_user: "Buyer: 9000000002",
     login_demo_supplier_1: "Supplier 1: 9000000003",
     login_demo_supplier_2: "Supplier 2: 9000000004",
     login_demo_password_hint: "Demo OTP is shown in the OTP request response.",
@@ -836,7 +1387,7 @@ const uiText = {
     register_password_label: "Password",
     register_password_placeholder: "Create a new password",
     register_role_label: "Role",
-    register_role_user: "User (Buyer)",
+    register_role_user: "Buyer",
     register_role_supplier: "Supplier (Seller)",
     register_role_admin: "Admin",
     register_phone_required: "Mobile number is required for registration.",
@@ -844,17 +1395,17 @@ const uiText = {
     register_has_account: "Already have an account?",
     register_login_now: "Login",
     register_panel_title: "Choose the right role for your work",
-    register_panel_user_title: "User (Buyer)",
+    register_panel_user_title: "Buyer",
     register_panel_user_desc: "Find suppliers, create bookings, and start WhatsApp chat instantly.",
     register_panel_supplier_title: "Supplier (Seller)",
     register_panel_supplier_desc: "Create profile, add priced services, and manage bookings.",
     register_panel_admin_title: "Admin",
     register_panel_admin_desc: "Manage supplier approvals, categories, and full platform activity.",
     register_panel_note_title: "Note",
-    register_panel_note_desc: "Public registration shows only Buyer/User and Supplier roles.",
+    register_panel_note_desc: "Public registration shows only Buyer and Supplier roles.",
 
     profile_title: "Profile Settings",
-    profile_desc: "Update your name, email, and password. Available for User, Supplier, and Admin.",
+    profile_desc: "Update your name, email, and password. Available for Buyers, Suppliers, and Admins.",
     profile_name_label: "Name",
     profile_name_placeholder: "Enter your name",
     profile_email_label: "Email",
@@ -870,14 +1421,14 @@ const uiText = {
     supplier_dash_subtitle:
       "Complete your profile with WhatsApp number, add service pricing, and monitor incoming booking requests.",
     supplier_profile_title: "Supplier Profile",
-    supplier_profile_desc: "After admin approval, this profile is shown to users.",
+    supplier_profile_desc: "After admin approval, this profile is shown to buyers.",
     supplier_profile_business_placeholder: "Business name",
     supplier_profile_phone_placeholder: "Phone number (WhatsApp active)",
     supplier_profile_address_placeholder: "Business address",
     supplier_profile_save_btn: "Save Profile",
     supplier_profile_saved_with_id: "Profile saved. Use this Supplier ID for admin approval: {supplierId}",
     supplier_service_title: "Add Service and Price",
-    supplier_service_desc: "Add item name/details/variant with up to 3 photos for clear user visibility.",
+    supplier_service_desc: "Add item name/details/variant with up to 3 photos so buyers have clear information.",
     supplier_service_category_placeholder: "Category ID (e.g. 2)",
     supplier_service_item_name_placeholder: "Item name (e.g. PPC Cement)",
     supplier_service_item_variant_placeholder: "Variant/unit (e.g. 50kg bag, per trip, per day)",
@@ -912,8 +1463,16 @@ const uiText = {
     supplier_activity_title: "Supplier Activity",
     supplier_activity_desc: "View API responses for profile/service updates here.",
     supplier_activity_waiting: "Response will appear here...",
+    supplier_no_profiles: "No supplier profiles yet.",
+    supplier_no_services: "No service listings yet.",
+    supplier_no_bookings: "No booking requests yet.",
+    supplier_buyer_leads_tab: "Buyer Requests",
+    supplier_buyer_leads_title: "Buyer Requirements",
+    supplier_buyer_leads_desc: "View approved requests and contact buyers only when they have opted in.",
+    supplier_buyer_leads_empty: "No approved buyer requests yet.",
+    supplier_buyer_leads_load_error: "Buyer requests could not be loaded.",
     supplier_incoming_title: "Incoming Booking Requests",
-    supplier_incoming_desc: "View fresh user booking requests here.",
+    supplier_incoming_desc: "View new buyer booking requests here.",
     supplier_refresh_btn: "Refresh",
     supplier_tab_setup: "Setup",
     supplier_tab_manage: "Manage Records",
@@ -931,20 +1490,25 @@ const uiText = {
     admin_category_desc: "Create new categories for marketplace expansion.",
     admin_category_placeholder: "Category name",
     admin_category_btn: "Create Category",
+    admin_category_manage_title: "Enable or disable categories",
+    admin_category_enabled: "Category '{category}' enabled.",
+    admin_category_disabled: "Category '{category}' disabled.",
     admin_block_title: "Supplier Block/Unblock",
     admin_block_desc: "Block suppliers for poor service and unblock after correction.",
     admin_block_btn: "Block",
     admin_unblock_btn: "Unblock",
-    admin_delete_title: "Delete Supplier/User",
-    admin_delete_desc: "Delete Supplier ID or User ID when required. This action is permanent.",
-    admin_user_id_placeholder: "User ID",
+    admin_delete_title: "Delete Supplier or Account",
+    admin_delete_desc: "Delete a supplier profile or account by ID when required. This action is permanent.",
+    admin_user_id_placeholder: "Account ID",
     admin_delete_supplier_btn: "Delete Supplier",
-    admin_delete_user_btn: "Delete User",
+    admin_delete_user_btn: "Delete Account",
     admin_delete_supplier_confirm: "Do you want to permanently delete this supplier?",
-    admin_delete_user_confirm: "Do you want to permanently delete this user?",
+    admin_delete_user_confirm: "Do you want to permanently delete this account?",
     admin_pending_btn: "Pending Suppliers",
     admin_all_bookings_btn: "All Bookings",
     admin_pending_empty: "No pending suppliers found.",
+    admin_no_bookings: "No bookings yet.",
+    admin_no_users: "No accounts found.",
     admin_pending_hint: "Use only the Supplier ID shown below for Approve/Block actions:",
     admin_pending_item: "Supplier ID: {supplierId} | Name: {businessName} | Phone: {phone}",
     admin_tab_operations: "Supplier Ops",
@@ -964,9 +1528,62 @@ const uiText = {
     admin_settings_save_btn: "Save settings",
     admin_settings_loaded: "Settings loaded.",
     admin_settings_saved: "Settings saved.",
+    admin_data_tab_accounts: "Accounts (Buyers/Suppliers)",
+    admin_data_tab_suppliers: "All Suppliers",
     admin_data_tab_pending: "Pending Suppliers",
     admin_data_tab_bookings: "All Bookings",
+    admin_data_tab_requirements: "Buyer Requests",
     admin_data_tab_delete: "Delete IDs",
+    admin_requirements_title: "Buyer Requests",
+    admin_requirements_desc: "Approved requests are visible to suppliers; contact details are shared only with buyer consent.",
+    admin_requirements_load_btn: "Load Requests",
+    admin_requirements_empty: "No buyer requests found.",
+    admin_requirement_approve: "Approve",
+    admin_requirement_reject: "Reject",
+    admin_requirement_delete: "Delete",
+    admin_requirement_status_saved: "Request {leadId} status changed to {status}.",
+    admin_requirement_delete_confirm: "Permanently delete this buyer request?",
+    admin_manage_users_title: "Manage Accounts",
+    admin_manage_users_desc: "View, add, edit, block, or delete all Buyer and Supplier accounts.",
+    admin_add_user_form_title: "Add New Account",
+    admin_edit_user_form_title: "Edit Account #{id}",
+    admin_managed_user_name_placeholder: "Name",
+    admin_managed_user_email_placeholder: "Email (optional)",
+    admin_managed_user_phone_placeholder: "Phone (optional)",
+    admin_managed_role_user: "Buyer",
+    admin_managed_role_supplier: "Supplier owner",
+    admin_create_update_user_btn: "Save Account",
+    admin_load_users_btn: "Load All Accounts",
+    admin_user_filter_placeholder: "Filter by name, email, phone, or role",
+    admin_cancel_edit_btn: "Cancel",
+    admin_edit_btn: "Edit",
+    admin_delete_btn: "Delete",
+    admin_status_active: "Active",
+    admin_status_blocked: "Blocked",
+    admin_status_approved: "Approved",
+    admin_status_pending: "Pending",
+    admin_user_saved: "Account #{id} saved.",
+    admin_supplier_saved: "Supplier #{id} saved.",
+    admin_load_suppliers_btn: "Load All Suppliers",
+    admin_no_suppliers_found: "No suppliers found.",
+    admin_add_supplier_form_title: "Add New Supplier",
+    admin_edit_supplier_form_title: "Edit Supplier #{id}",
+    admin_supplier_owner_email_placeholder: "Owner email (optional)",
+    admin_block_user_id_placeholder: "Account ID",
+    admin_block_user_btn: "Block Account",
+    admin_unblock_user_btn: "Unblock Account",
+    admin_add_supplier_title: "Suppliers",
+    admin_add_supplier_desc: "View, add, edit, approve, block, or delete all suppliers.",
+    admin_supplier_owner_name_placeholder: "Owner name",
+    admin_supplier_owner_phone_placeholder: "Owner phone (optional)",
+    admin_supplier_business_placeholder: "Business name",
+    admin_supplier_phone_placeholder: "Supplier contact phone",
+    admin_supplier_address_placeholder: "Supplier address",
+    admin_create_approved_supplier_btn: "Save Supplier",
+    admin_delete_item_title: "Delete Supplier Listing",
+    admin_delete_item_desc: "Enter a service ID to delete a supplier listing.",
+    admin_item_id_placeholder: "Item / Service ID",
+    admin_delete_item_btn: "Delete Item",
   },
 };
 
@@ -1035,6 +1652,20 @@ function formatMessage(template, values = {}) {
   );
 }
 
+function formatPendingSuppliers(suppliers) {
+  return [
+    t("admin_pending_hint"),
+    "",
+    ...suppliers.map((supplier) =>
+      formatMessage(t("admin_pending_item"), {
+        supplierId: supplier.id,
+        businessName: supplier.business_name,
+        phone: supplier.phone,
+      }),
+    ),
+  ].join("\n");
+}
+
 function normalizeText(value) {
   return String(value || "").trim().toLowerCase();
 }
@@ -1072,6 +1703,7 @@ function inferHomeBucket(supplier, service) {
 }
 
 function getLangMode() {
+  if (activeLanguageMode) return activeLanguageMode;
   const stored = (localStorage.getItem(UI_LANG_STORAGE_KEY) || "").toLowerCase();
   if (stored === "english") return "english";
   // Backward compatibility: treat old "hinglish" as Hindi.
@@ -1102,20 +1734,31 @@ function setLanguageButtonState(mode) {
   const defaultBtn = document.getElementById("langHindi");
   const englishBtn = document.getElementById("langEnglish");
   if (!defaultBtn || !englishBtn) return;
+  const isEn = mode === "english";
+  defaultBtn.classList.toggle("border-brand-200", !isEn);
+  defaultBtn.classList.toggle("bg-brand-50", !isEn);
+  defaultBtn.classList.toggle("text-brand-700", !isEn);
+  defaultBtn.classList.toggle("border-slate-300", isEn);
+  defaultBtn.classList.toggle("bg-white", isEn);
+  defaultBtn.classList.toggle("text-slate-700", isEn);
 
-  if (mode === "english") {
-    defaultBtn.className = "rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700";
-    englishBtn.className = "rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700";
-  } else {
-    defaultBtn.className = "rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700";
-    englishBtn.className = "rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700";
-  }
+  englishBtn.classList.toggle("border-brand-200", isEn);
+  englishBtn.classList.toggle("bg-brand-50", isEn);
+  englishBtn.classList.toggle("text-brand-700", isEn);
+  englishBtn.classList.toggle("border-slate-300", !isEn);
+  englishBtn.classList.toggle("bg-white", !isEn);
+  englishBtn.classList.toggle("text-slate-700", !isEn);
 }
 
 function applyLanguage(mode) {
   const normalized = mode === "english" ? "english" : "hindi";
+  const alreadyReady = document.documentElement.getAttribute("data-i18n-ready") === "1";
+  if (alreadyReady && activeLanguageMode === normalized) {
+    return;
+  }
   const texts = uiText[normalized];
   if (!texts) return;
+  activeLanguageMode = normalized;
 
   document.querySelectorAll("[data-login-i18n], [data-ui-i18n]").forEach((el) => {
     const key = el.getAttribute("data-login-i18n");
@@ -1177,7 +1820,23 @@ function applyLanguage(mode) {
   if (document.getElementById("homeCategoryColumns")) {
     renderHomeCategoryColumns();
   }
-  loadCategories();
+  if (document.getElementById("homeItemsPopular")) {
+    renderPopularSuppliers();
+  }
+  renderLocalizedCategoryControls();
+  renderSelfRegCategoryTiles();
+  renderBuyerRequirementList();
+  renderAdminUsersList();
+  renderAdminSuppliersList();
+  renderAdminPendingSuppliersList();
+  renderAdminBookingsList();
+  renderSupplierBookingsList();
+  refreshOtpLoginBadges();
+  renderAdminRequirementQueue();
+  renderSupplierRequirementLeads();
+  refreshLocalizedOutputMessages();
+  document.documentElement.setAttribute("data-i18n-ready", "1");
+  document.documentElement.classList.remove("gh-i18n-pending");
 }
 
 function initLanguageToggle() {
@@ -1192,38 +1851,78 @@ function initLanguageToggle() {
   englishBtn.addEventListener("click", () => applyLanguage("english"));
 }
 
+function clearElementOutput(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  localizedOutputMessages.delete(id);
+  el.textContent = "";
+  el.classList.add("hidden");
+}
+
 function initTabs() {
   document.querySelectorAll("[data-tab-group]").forEach((groupEl) => {
     const groupName = groupEl.getAttribute("data-tab-group");
     if (!groupName) return;
 
+    const tabList = groupEl.querySelector(".gh-tab-list");
+    if (tabList) tabList.setAttribute("role", "tablist");
+
     const buttons = Array.from(groupEl.querySelectorAll(`[data-tab-button="${groupName}"]`));
     const panels = Array.from(groupEl.querySelectorAll(`[data-tab-panel="${groupName}"]`));
     if (!buttons.length || !panels.length) return;
 
-    const activateTab = (targetId) => {
+    const activateTab = (targetId, { userInitiated = false } = {}) => {
       buttons.forEach((button) => {
         const isActive = button.getAttribute("data-tab-target") === targetId;
+        button.setAttribute("role", "tab");
         button.classList.toggle("gh-tab-btn-active", isActive);
         button.setAttribute("aria-selected", isActive ? "true" : "false");
+        button.setAttribute("tabindex", isActive ? "0" : "-1");
       });
 
       panels.forEach((panel) => {
         const isActive = panel.id === targetId;
+        panel.setAttribute("role", "tabpanel");
         panel.classList.toggle("hidden", !isActive);
       });
+
+      if (userInitiated) {
+        if (groupName === "admin-main" || groupName === "admin-data") {
+          clearElementOutput("adminOutput");
+        }
+        if (groupName === "supplier-main") {
+          clearElementOutput("supplierResult");
+          clearElementOutput("supplierManageOutput");
+        }
+        if (currentUserRole === "admin") {
+          if (targetId === "admin-panel-config") loadSiteSettingsForAdmin();
+          if (targetId === "admin-data-accounts") loadUsersForAdmin();
+          if (targetId === "admin-data-suppliers") loadAllSuppliersForAdmin();
+          if (targetId === "admin-data-pending") loadPendingSuppliers();
+          if (targetId === "admin-data-bookings") loadAllBookings();
+          if (targetId === "admin-data-requirements") loadAdminRequirementLeads();
+          if (targetId === "admin-panel-data" && lastRenderedAdminUsers === null) loadUsersForAdmin();
+        }
+        if (currentUserRole === "supplier" || currentUserRole === "admin") {
+          if (targetId === "supplier-panel-manage") loadMySupplierProfiles();
+          if (targetId === "supplier-manage-profiles") loadMySupplierProfiles();
+          if (targetId === "supplier-manage-services") loadMySupplierServices();
+          if (targetId === "supplier-panel-bookings") loadSupplierBookings();
+          if (targetId === "supplier-panel-buyer-leads") loadSupplierRequirementLeads();
+        }
+      }
     };
 
     buttons.forEach((button) => {
       button.addEventListener("click", () => {
         const targetId = button.getAttribute("data-tab-target");
-        if (targetId) activateTab(targetId);
+        if (targetId) activateTab(targetId, { userInitiated: true });
       });
     });
 
     const defaultButton = buttons.find((button) => button.hasAttribute("data-tab-default")) || buttons[0];
     const defaultTargetId = defaultButton && defaultButton.getAttribute("data-tab-target");
-    if (defaultTargetId) activateTab(defaultTargetId);
+    if (defaultTargetId) activateTab(defaultTargetId, { userInitiated: false });
   });
 }
 
@@ -1240,10 +1939,30 @@ function initSearchInputHandlers() {
   }
 }
 
-function setGlobalSearchStatus(message = "") {
+function toggleMobileNav() {
+  const nav = document.getElementById("primaryNavLinks");
+  const button = document.getElementById("mobileNavToggle");
+  if (!nav || !button) return;
+  const isOpen = nav.classList.toggle("is-open");
+  button.setAttribute("aria-expanded", isOpen ? "true" : "false");
+}
+
+function closeMobileNav() {
+  const nav = document.getElementById("primaryNavLinks");
+  const button = document.getElementById("mobileNavToggle");
+  nav?.classList.remove("is-open");
+  button?.setAttribute("aria-expanded", "false");
+}
+
+function setGlobalSearchStatus(message = "", key = "", params = {}) {
   const statusEl = document.getElementById("globalSearchStatus");
   if (!statusEl) return;
-  statusEl.textContent = message;
+  if (key) {
+    setLocalizedText("globalSearchStatus", key, params);
+  } else {
+    statusEl.textContent = message;
+    localizedOutputMessages.delete("globalSearchStatus");
+  }
   statusEl.classList.toggle("hidden", !message);
 }
 
@@ -1273,7 +1992,7 @@ async function runAiSearch() {
   const globalInput = document.getElementById("globalSearchInput");
   const query = globalInput?.value?.trim() || "";
   if (!query) {
-    setGlobalSearchStatus(t("ai_search_empty"));
+    setGlobalSearchStatus(t("ai_search_empty"), "ai_search_empty");
     return;
   }
 
@@ -1326,10 +2045,18 @@ function runGlobalSearch() {
       globalInput.focus();
       globalInput.setAttribute("placeholder", t("global_search_empty"));
     }
-    setGlobalSearchStatus(t("global_search_empty"));
+    setGlobalSearchStatus(t("global_search_empty"), "global_search_empty");
     return;
   }
-  setGlobalSearchStatus(formatMessage(t("global_search_running"), { query }));
+  setGlobalSearchStatus(
+    formatMessage(t("global_search_running"), { query }),
+    "global_search_running",
+    { query },
+  );
+  const searchSection = document.getElementById("searchResults");
+  const supplierCards = document.getElementById("supplierCards");
+  if (searchSection) searchSection.classList.remove("hidden");
+  if (supplierCards) supplierCards.innerHTML = '<div class="gh-skeleton"></div><div class="gh-skeleton hidden md:block"></div><div class="gh-skeleton hidden xl:block"></div>';
 
   const onHomePage = window.location.pathname === "/";
   if (onHomePage) {
@@ -1341,14 +2068,14 @@ function runGlobalSearch() {
     return;
   }
 
-  setGlobalSearchStatus(t("global_search_redirect"));
+  setGlobalSearchStatus(t("global_search_redirect"), "global_search_redirect");
   window.location.href = `/?keyword=${encodeURIComponent(query)}`;
 }
 
 function startGlobalVoiceSearch() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
-    setGlobalSearchStatus(t("home_voice_not_supported"));
+    setGlobalSearchStatus(t("home_voice_not_supported"), "home_voice_not_supported");
     return;
   }
 
@@ -1356,22 +2083,26 @@ function startGlobalVoiceSearch() {
   recognition.lang = getLangMode() === "english" ? "en-IN" : "hi-IN";
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
-  setGlobalSearchStatus(t("global_voice_listening"));
+  setGlobalSearchStatus(t("global_voice_listening"), "global_voice_listening");
 
   recognition.onresult = (event) => {
     const transcript = event.results?.[0]?.[0]?.transcript?.trim() || "";
     if (!transcript) {
-      setGlobalSearchStatus(t("global_voice_error"));
+      setGlobalSearchStatus(t("global_voice_error"), "global_voice_error");
       return;
     }
     const globalInput = document.getElementById("globalSearchInput");
     if (globalInput) globalInput.value = transcript;
-    setGlobalSearchStatus(formatMessage(t("global_voice_detected"), { query: transcript }));
+    setGlobalSearchStatus(
+      formatMessage(t("global_voice_detected"), { query: transcript }),
+      "global_voice_detected",
+      { query: transcript },
+    );
     runGlobalSearch();
   };
 
   recognition.onerror = () => {
-    setGlobalSearchStatus(t("global_voice_error"));
+    setGlobalSearchStatus(t("global_voice_error"), "global_voice_error");
   };
   recognition.start();
 }
@@ -1413,8 +2144,31 @@ function ratingStars(value) {
 function setText(id, value) {
   const el = document.getElementById(id);
   if (el) {
+    localizedOutputMessages.delete(id);
     el.classList.remove("hidden");
     el.textContent = value;
+  }
+}
+
+function setLocalizedText(id, key, params = {}) {
+  setText(id, formatMessage(t(key), params));
+  if (document.getElementById(id)) {
+    localizedOutputMessages.set(id, { type: "translation", key, params });
+  }
+}
+
+function refreshLocalizedOutputMessages() {
+  for (const [id, message] of localizedOutputMessages) {
+    const el = document.getElementById(id);
+    if (!el) {
+      localizedOutputMessages.delete(id);
+      continue;
+    }
+    el.textContent = message.type === "translation"
+      ? formatMessage(t(message.key), message.params)
+      : message.type === "pendingSuppliers"
+        ? formatPendingSuppliers(message.payload)
+        : summarizePayload(message.payload, message.status);
   }
 }
 
@@ -1432,6 +2186,9 @@ function setJSON(id, value) {
 
   const message = summarizePayload(payload, status);
   setText(id, message);
+  if (document.getElementById(id)) {
+    localizedOutputMessages.set(id, { type: "json", payload, status });
+  }
 
   if (["loginResult", "profileResult", "actionResult", "supplierResult", "supplierManageOutput", "adminOutput"].includes(id)) {
     showToast({
@@ -1444,7 +2201,7 @@ function setJSON(id, value) {
 
 function summarizePayload(payload, status = 200) {
   if (payload === null || payload === undefined) {
-    return status >= 400 ? "Request failed." : "Done.";
+    return t(status >= 400 ? "result_request_failed" : "result_done");
   }
 
   if (typeof payload === "string") {
@@ -1453,13 +2210,13 @@ function summarizePayload(payload, status = 200) {
 
   if (Array.isArray(payload)) {
     if (payload.length === 0) return t("home_no_suppliers");
-    return `Results: ${payload.length}`;
+    return formatMessage(t("result_count"), { count: payload.length });
   }
 
   if (typeof payload === "object") {
-    if (payload.detail) return String(payload.detail);
-    if (payload.message) return String(payload.message);
-    if (payload.access_token) return "Login successful. Redirecting…";
+    if (payload.detail) return localizeApiMessage(String(payload.detail));
+    if (payload.message) return localizeApiMessage(String(payload.message));
+    if (payload.access_token) return t("result_login_success");
 
     const looksLikeUser =
       payload.id !== undefined &&
@@ -1475,11 +2232,65 @@ function summarizePayload(payload, status = 200) {
       return lines.join("\n");
     }
 
-    if (payload.booking_id) return `Booking created: #${payload.booking_id}`;
-    if (payload.id !== undefined) return `Saved. ID: ${payload.id}`;
+    if (payload.booking_id) return formatMessage(t("result_booking_created"), { bookingId: payload.booking_id });
+    if (payload.id !== undefined) return formatMessage(t("result_record_saved"), { id: payload.id });
   }
 
-  return status >= 400 ? "Request failed." : "Done.";
+  return t(status >= 400 ? "result_request_failed" : "result_done");
+}
+
+function localizeApiMessage(message) {
+  const keys = {
+    "Supplier approved": "api_supplier_approved",
+    "Supplier blocked": "api_supplier_blocked",
+    "Supplier unblocked": "api_supplier_unblocked",
+    "Supplier deleted": "api_supplier_deleted",
+    "Requirement deleted": "api_requirement_deleted",
+    "User deleted": "api_user_deleted",
+    "User blocked": "api_user_blocked",
+    "User unblocked": "api_user_unblocked",
+    "Supplier item deleted": "api_supplier_item_deleted",
+    "Supplier service deleted": "api_supplier_service_deleted",
+    "Category created": "api_category_created",
+    "Category already exists": "api_category_exists",
+    "Category not found": "api_category_not_found",
+    "Supplier not found": "api_supplier_not_found",
+    "Supplier not found, not approved, or blocked": "api_supplier_unavailable",
+    "Supplier call is disabled by owner": "api_supplier_call_disabled",
+    "Supplier profile not found": "api_supplier_profile_not_found",
+    "Supplier service not found": "api_supplier_service_not_found",
+    "Invalid category": "api_invalid_category",
+    "Category is coming soon": "api_category_coming_soon",
+    "Admin cannot delete own account": "api_admin_self_delete",
+    "Admin cannot block own account": "api_admin_self_block",
+    "Role must be user or supplier": "api_role_invalid",
+    "Invalid email address": "api_invalid_email",
+    "Invalid OTP": "api_invalid_otp",
+    "OTP expired": "api_otp_expired",
+    "OTP not requested": "api_otp_not_requested",
+    "Too many invalid OTP attempts. Request a new OTP.": "api_otp_too_many_attempts",
+    "Admin access is not allowed for this email": "api_admin_email_blocked",
+    "Email OTP delivery is not configured": "api_email_otp_not_configured",
+    "Email OTP delivery failed": "api_email_otp_failed",
+    "Console email OTP delivery is not allowed in production": "api_email_otp_console_blocked",
+    "Account is blocked by admin": "api_account_blocked",
+    "Phone is required when contact_opt_in is enabled": "api_requirement_phone_required",
+    "Too many requests. Please wait.": "api_requirement_too_many_requests",
+    "Requirement not found": "api_requirement_not_found",
+    "Requirement description must be at least 3 characters": "buyer_requirement_text_required",
+    "Supplier is not approved": "api_supplier_not_approved",
+  };
+  const key = keys[message];
+  if (key) return t(key);
+  const retryMatch = /^OTP recently requested\. Retry after (\d+) seconds$/.exec(message);
+  if (retryMatch) {
+    return formatMessage(t("api_otp_retry_after"), { seconds: retryMatch[1] });
+  }
+  const conflictMatch = /^Email is already registered as (user|supplier|admin)\. Please log in with the same role\.$/.exec(message);
+  if (conflictMatch) {
+    return formatMessage(t("api_email_role_conflict"), { role: roleLabel(conflictMatch[1]) });
+  }
+  return message;
 }
 
 async function requestJSON(path, options = {}) {
@@ -1527,7 +2338,7 @@ function enforcePageAccess(user) {
     return;
   }
 
-  // Only buyer/user should use generic profile panel/page.
+  // Only buyers should use the generic profile panel/page.
   if (["/profile", "/profile/", "/account", "/account/"].includes(path)) {
     if (role === "guest") {
       window.location.href = "/login";
@@ -1639,14 +2450,14 @@ function handleUnauthorizedResult(out, outputId) {
   }
   resetAuthState();
   const messageKey = isBlockedAccount ? "auth_account_blocked" : "auth_session_expired";
-  setText(outputId, t(messageKey));
+  setLocalizedText(outputId, messageKey);
   window.location.href = "/login";
   return true;
 }
 
 function requireRole(requiredRole, outputId, messageKey) {
   if (currentUserRole !== requiredRole) {
-    setText(outputId, t(messageKey));
+    setLocalizedText(outputId, messageKey);
     return false;
   }
   return true;
@@ -1654,7 +2465,7 @@ function requireRole(requiredRole, outputId, messageKey) {
 
 function requireAnyRole(allowedRoles, outputId, messageKey) {
   if (!allowedRoles.includes(currentUserRole)) {
-    setText(outputId, t(messageKey));
+    setLocalizedText(outputId, messageKey);
     return false;
   }
   return true;
@@ -1683,7 +2494,7 @@ async function refreshCurrentUser() {
   const out = await requestJSON("/api/users/me");
   if (out.status !== 200) {
     if (out.status === 403) {
-      setText("actionResult", t("auth_account_blocked"));
+      setLocalizedText("actionResult", "auth_account_blocked");
     }
     resetAuthState();
     return null;
@@ -1753,11 +2564,11 @@ async function saveMyProfile() {
 
   if (name) payload.name = name;
   if (email) payload.email = email;
-  if (phone) payload.phone = phone;
+  if (phoneInput) payload.phone = phone;
   if (password.trim()) payload.password = password;
 
   if (Object.keys(payload).length === 0) {
-    setText("profileResult", t("error_profile_fields_required"));
+    setLocalizedText("profileResult", "error_profile_fields_required");
     return;
   }
 
@@ -1783,7 +2594,7 @@ async function saveMyProfile() {
 async function registerUser() {
   const phone = document.getElementById("regPhone")?.value?.trim() || "";
   if (!phone) {
-    setText("registerResult", t("register_phone_required"));
+    setLocalizedText("registerResult", "register_phone_required");
     return;
   }
   const payload = {
@@ -1810,10 +2621,287 @@ function getOtpAuthPayload(includeOtp) {
   return payload;
 }
 
+function clearLoginStatus() {
+  const resultEl = document.getElementById("loginResult");
+  if (resultEl) {
+    localizedOutputMessages.delete("loginResult");
+    resultEl.textContent = "";
+    resultEl.classList.add("hidden");
+  }
+}
+
+function updateOtpStepIndicator(activeStep) {
+  const pills = [
+    document.getElementById("otpStepPill1"),
+    document.getElementById("otpStepPill2"),
+    document.getElementById("otpStepPill3"),
+  ];
+  pills.forEach((pill, index) => {
+    if (!pill) return;
+    const stepNum = index + 1;
+    const isActive = stepNum === activeStep;
+    const isDone = stepNum < activeStep;
+    pill.classList.toggle("border-brand-700", isActive);
+    pill.classList.toggle("bg-brand-50", isActive);
+    pill.classList.toggle("text-brand-800", isActive);
+    pill.classList.toggle("border-emerald-300", isDone);
+    pill.classList.toggle("bg-emerald-50", isDone);
+    pill.classList.toggle("text-emerald-800", isDone);
+    pill.classList.toggle("border-slate-200", !isActive && !isDone);
+    pill.classList.toggle("bg-slate-50", !isActive && !isDone);
+    pill.classList.toggle("text-slate-600", !isActive && !isDone);
+  });
+}
+
+function refreshOtpLoginBadges() {
+  const role = document.getElementById("otpRole")?.value || "";
+  const roleBadge = document.getElementById("otpSelectedRoleBadge");
+  if (roleBadge && role) {
+    roleBadge.textContent = formatMessage(t("otp_selected_role_badge"), { role: roleLabel(role) });
+  }
+  const email = document.getElementById("otpEmail")?.value?.trim() || "";
+  const emailBadge = document.getElementById("otpSentEmailBadge");
+  if (emailBadge && email) {
+    emailBadge.textContent = formatMessage(t("otp_sent_email_badge"), { email });
+  }
+}
+
+function setOtpRole(role) {
+  const allowedRoles = ["user", "supplier", "admin"];
+  if (!allowedRoles.includes(role)) return;
+  const select = document.getElementById("otpRole");
+  if (select && select.value !== role) {
+    otpCodeIssued = false;
+  }
+  if (select) select.value = role;
+
+  const roleButtons = {
+    user: document.getElementById("otpRoleUser"),
+    supplier: document.getElementById("otpRoleSupplier"),
+    admin: document.getElementById("otpRoleAdmin"),
+  };
+  Object.entries(roleButtons).forEach(([buttonRole, button]) => {
+    if (!button) return;
+    const selected = buttonRole === role;
+    button.setAttribute("aria-pressed", String(selected));
+    button.classList.toggle("border-brand-700", selected);
+    button.classList.toggle("bg-brand-50", selected);
+    button.classList.toggle("text-brand-800", selected);
+    button.classList.toggle("border-slate-200", !selected);
+  });
+
+  const adminNote = document.getElementById("otpAdminNote");
+  if (adminNote) adminNote.classList.toggle("hidden", role !== "admin");
+  refreshOtpLoginBadges();
+  clearLoginStatus();
+}
+
+function syncOtpHistory(step) {
+  const hashMap = { 1: "#role", 2: "#email", 3: "#otp" };
+  const targetHash = hashMap[step] || "#role";
+  try {
+    if (window.history && window.location.hash !== targetHash) {
+      window.history.pushState({ otpStep: step }, "", targetHash);
+    }
+  } catch (_) {
+    // Ignore history API restrictions in embedded contexts.
+  }
+}
+
+function goToOtpStep(step, { pushHistory = true } = {}) {
+  const target = Number(step);
+  if (target === 1) {
+    editOtpRole({ pushHistory });
+    return;
+  }
+  if (target === 2) {
+    if (!document.getElementById("otpRole")?.value) {
+      editOtpRole({ pushHistory: false });
+      setLocalizedText("loginResult", "otp_role_required");
+      return;
+    }
+    editOtpEmail({ pushHistory });
+    return;
+  }
+  if (target === 3) {
+    if (!document.getElementById("otpRole")?.value) {
+      editOtpRole({ pushHistory: false });
+      setLocalizedText("loginResult", "otp_role_required");
+      return;
+    }
+    const email = document.getElementById("otpEmail")?.value?.trim() || "";
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      editOtpEmail({ pushHistory: false });
+      setLocalizedText("loginResult", "otp_email_required");
+      return;
+    }
+    if (!otpCodeIssued) {
+      editOtpEmail({ pushHistory: false });
+      return;
+    }
+    currentOtpStep = 3;
+    clearLoginStatus();
+    refreshOtpLoginBadges();
+    updateOtpStepIndicator(3);
+    document.getElementById("otpRoleStep")?.classList.add("hidden");
+    document.getElementById("otpContactStep")?.classList.add("hidden");
+    document.getElementById("otpCodeStep")?.classList.remove("hidden");
+    document.getElementById("otpCode")?.focus();
+    if (pushHistory) syncOtpHistory(3);
+  }
+}
+
+function continueWithOtpRole({ pushHistory = true } = {}) {
+  if (!document.getElementById("otpRole")?.value) {
+    setLocalizedText("loginResult", "otp_role_required");
+    return;
+  }
+  currentOtpStep = 2;
+  clearLoginStatus();
+  refreshOtpLoginBadges();
+  updateOtpStepIndicator(2);
+  document.getElementById("otpRoleStep")?.classList.add("hidden");
+  document.getElementById("otpCodeStep")?.classList.add("hidden");
+  document.getElementById("otpContactStep")?.classList.remove("hidden");
+  setLocalizedText("otpHint", "otp_email_hint");
+  if (pushHistory) syncOtpHistory(2);
+  document.getElementById("otpEmail")?.focus();
+}
+
+function editOtpRole({ pushHistory = true } = {}) {
+  currentOtpStep = 1;
+  clearLoginStatus();
+  updateOtpStepIndicator(1);
+  document.getElementById("otpCodeStep")?.classList.add("hidden");
+  document.getElementById("otpContactStep")?.classList.add("hidden");
+  document.getElementById("otpRoleStep")?.classList.remove("hidden");
+  setLocalizedText("otpHint", "otp_email_hint");
+  if (pushHistory) syncOtpHistory(1);
+}
+
+function editOtpEmail({ pushHistory = true } = {}) {
+  currentOtpStep = 2;
+  clearLoginStatus();
+  updateOtpStepIndicator(2);
+  document.getElementById("otpRoleStep")?.classList.add("hidden");
+  document.getElementById("otpCodeStep")?.classList.add("hidden");
+  document.getElementById("otpContactStep")?.classList.remove("hidden");
+  setLocalizedText("otpHint", "otp_email_hint");
+  if (pushHistory) syncOtpHistory(2);
+  document.getElementById("otpEmail")?.focus();
+}
+
+function getEmailOtpAuthPayload(includeOtp) {
+  const email = document.getElementById("otpEmail")?.value?.trim() || "";
+  const role = document.getElementById("otpRole")?.value || "";
+  const payload = { email, role };
+  if (includeOtp) {
+    payload.otp = document.getElementById("otpCode")?.value?.trim() || "";
+  }
+  return payload;
+}
+
+function setOtpButtonLoading(buttonId, loading, loadingKey, idleKey) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  btn.disabled = loading;
+  const label = btn.querySelector("[data-login-i18n]");
+  if (label) {
+    label.textContent = t(loading ? loadingKey : idleKey);
+  }
+}
+
+async function requestEmailOtp() {
+  const payload = getEmailOtpAuthPayload(false);
+  if (!payload.role) {
+    editOtpRole();
+    setLocalizedText("loginResult", "otp_role_required");
+    return;
+  }
+  if (!payload.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(payload.email)) {
+    setLocalizedText("loginResult", "otp_email_required");
+    return;
+  }
+
+  setOtpButtonLoading("otpSendBtn", true, "otp_sending_btn", "otp_send_email_btn");
+  setOtpButtonLoading("otpResendBtn", true, "otp_sending_btn", "otp_resend_btn");
+  try {
+    const out = await requestJSON("/api/auth/otp/email/request", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (out.status === 200) {
+      currentOtpStep = 3;
+      otpCodeIssued = true;
+      clearLoginStatus();
+      refreshOtpLoginBadges();
+      updateOtpStepIndicator(3);
+      document.getElementById("otpRoleStep")?.classList.add("hidden");
+      document.getElementById("otpContactStep")?.classList.add("hidden");
+      document.getElementById("otpCodeStep")?.classList.remove("hidden");
+      syncOtpHistory(3);
+      document.getElementById("otpCode")?.focus();
+      if (out.data.otp) {
+        setLocalizedText("otpHint", "otp_requested", { otp: out.data.otp });
+      } else {
+        setLocalizedText("otpHint", "otp_email_sent");
+      }
+      return;
+    }
+    setJSON("loginResult", out);
+  } finally {
+    setOtpButtonLoading("otpSendBtn", false, "otp_sending_btn", "otp_send_email_btn");
+    setOtpButtonLoading("otpResendBtn", false, "otp_sending_btn", "otp_resend_btn");
+  }
+}
+
+async function verifyEmailOtpLogin() {
+  const payload = getEmailOtpAuthPayload(true);
+  const expectedRole = payload.role;
+  if (!expectedRole) {
+    editOtpRole();
+    setLocalizedText("loginResult", "otp_role_required");
+    return;
+  }
+  if (!payload.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(payload.email)) {
+    editOtpEmail();
+    setLocalizedText("loginResult", "otp_email_required");
+    return;
+  }
+  if (!payload.otp) {
+    setLocalizedText("loginResult", "otp_code_required");
+    return;
+  }
+
+  setOtpButtonLoading("otpVerifyBtn", true, "otp_verifying_btn", "otp_verify_btn");
+  try {
+    const out = await requestJSON("/api/auth/otp/email/verify", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (out.data.access_token) {
+      localStorage.setItem("access_token", out.data.access_token);
+      const currentUser = await refreshCurrentUser();
+      if (expectedRole === "admin" && currentUser?.role !== "admin") {
+        localStorage.removeItem("access_token");
+        await refreshCurrentUser();
+        setLocalizedText("loginResult", "admin_email_not_allowed");
+        return;
+      }
+      setJSON("loginResult", out);
+      window.location.href = dashboardPathForRole(currentUser?.role || expectedRole);
+      return;
+    }
+    setJSON("loginResult", out);
+  } finally {
+    setOtpButtonLoading("otpVerifyBtn", false, "otp_verifying_btn", "otp_verify_btn");
+  }
+}
+
 async function requestPhoneOtp() {
   const payload = getOtpAuthPayload(false);
   if (!payload.phone) {
-    setText("loginResult", t("otp_phone_required"));
+    setLocalizedText("loginResult", "otp_phone_required");
     return;
   }
 
@@ -1822,10 +2910,7 @@ async function requestPhoneOtp() {
     body: JSON.stringify(payload),
   });
   if (out.status === 200) {
-    const otpHint = document.getElementById("otpHint");
-    if (otpHint) {
-      otpHint.textContent = formatMessage(t("otp_requested"), { otp: out.data.otp || "--" });
-    }
+    setLocalizedText("otpHint", "otp_requested", { otp: out.data.otp || "--" });
   }
   setJSON("loginResult", out);
 }
@@ -1834,11 +2919,11 @@ async function verifyPhoneOtpLogin() {
   const payload = getOtpAuthPayload(true);
   const expectedRole = payload.role;
   if (!payload.phone) {
-    setText("loginResult", t("otp_phone_required"));
+    setLocalizedText("loginResult", "otp_phone_required");
     return;
   }
   if (!payload.otp) {
-    setText("loginResult", t("otp_code_required"));
+    setLocalizedText("loginResult", "otp_code_required");
     return;
   }
 
@@ -1852,7 +2937,7 @@ async function verifyPhoneOtpLogin() {
     if (expectedRole === "admin" && currentUser?.role !== "admin") {
       localStorage.removeItem("access_token");
       await refreshCurrentUser();
-      setText("loginResult", t("admin_phone_not_allowed"));
+      setLocalizedText("loginResult", "admin_phone_not_allowed");
       return;
     }
     setJSON("loginResult", out);
@@ -1865,18 +2950,36 @@ async function verifyPhoneOtpLogin() {
 async function loadCategories() {
   const out = await requestJSON("/api/suppliers/categories");
   if (out.status !== 200 || !Array.isArray(out.data)) {
-    return;
+    const message = t("category_load_failed");
+    const grid = document.getElementById("categoryGrid");
+    const adminList = document.getElementById("adminCategoryList");
+    if (grid) grid.innerHTML = `<p class="text-sm text-rose-700" role="status">${escapeHtml(message)}</p>`;
+    if (adminList) adminList.textContent = message;
+    return false;
   }
 
   categoryNameById = {};
   categoryList = [];
   out.data.forEach((category) => {
-    categoryNameById[category.id] = category.name;
     categoryList.push(category);
   });
+  categoriesLoaded = true;
   window.categoryList = categoryList;
 
+  renderLocalizedCategoryControls();
+  return true;
+}
+
+function localizedCategoryName(category) {
+  const translations = CATEGORY_LOCALIZED_NAMES[category?.key];
+  return translations?.[getLangMode()] || category?.name || "";
+}
+
+function renderLocalizedCategoryControls() {
+  if (!categoriesLoaded) return;
+  categoryNameById = Object.fromEntries(categoryList.map((category) => [category.id, localizedCategoryName(category)]));
   populateCategorySelect("categorySelect", { includeAllOption: true, includeDisabled: true });
+  populateCategorySelect("buyerRequirementCategory", { placeholder: t("home_category_label") });
   populateCategorySelect("svcCategoryId", { enabledOnly: true, placeholder: t("select_category") });
   populateCategorySelect("editSvcCategoryId", { enabledOnly: true, placeholder: t("select_category") });
   populatePriceUnitSelect("svcPriceUnitType", {
@@ -1884,7 +2987,139 @@ async function loadCategories() {
     defaultValue: "per_item",
   });
   populatePriceUnitSelect("editSvcPriceUnitType", { placeholderKey: "unit_keep_current" });
+  populatePriceUnitSelect("selfRegPriceUnit", {
+    placeholderKey: "supplier_service_price_unit_placeholder",
+    defaultValue: "per_item",
+  });
+  renderSelfRegCategoryTiles();
   renderComingSoonCategories();
+  renderMarketingCategoryCards();
+  renderAdminCategoryList();
+}
+
+function renderAdminCategoryList() {
+  const list = document.getElementById("adminCategoryList");
+  if (!list || currentUserRole !== "admin") return;
+  if (!categoryList.length) {
+    list.innerHTML = `<p class="text-sm text-slate-600">${escapeHtml(t("coming_soon_empty"))}</p>`;
+    return;
+  }
+
+  list.innerHTML = categoryList
+    .map((category) => {
+      const enabled = Boolean(category.is_enabled);
+      const action = enabled ? "category_disable" : "category_enable";
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+          <div>
+            <p class="font-semibold text-slate-900">${escapeHtml(localizedCategoryName(category))}</p>
+            <p class="text-xs text-slate-600">${escapeHtml(t(enabled ? "category_enabled" : "category_disabled"))}</p>
+          </div>
+          <button type="button" onclick="setCategoryEnabled(${Number(category.id)}, ${!enabled})"
+            class="rounded-lg ${enabled ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100" : "bg-brand-700 text-white hover:bg-brand-900"} px-3 py-2 text-xs font-bold">
+            ${escapeHtml(t(action))}
+          </button>
+        </div>`;
+    })
+    .join("");
+}
+
+function requirementStatusLabel(status) {
+  const key = `lead_status_${status}`;
+  return uiText[getLangMode()]?.[key] || status || "";
+}
+
+function requirementCategoryLabel(categoryId) {
+  const category = categoryList.find((item) => Number(item.id) === Number(categoryId));
+  return category ? localizedCategoryName(category) : "";
+}
+
+function requirementCardMeta(lead) {
+  const parts = [];
+  const category = requirementCategoryLabel(lead.category_id);
+  if (category) parts.push(category);
+  if (lead.location) parts.push(lead.location);
+  if (lead.created_at) {
+    const date = new Date(lead.created_at);
+    if (!Number.isNaN(date.getTime())) parts.push(date.toLocaleString());
+  }
+  return parts.map(escapeHtml).join(" · ");
+}
+
+function renderBuyerRequirementList() {
+  const list = document.getElementById("buyerRequirementList");
+  if (!list || lastRenderedBuyerRequirements === null) return;
+  if (!lastRenderedBuyerRequirements.length) {
+    list.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("buyer_requirements_empty"))}</p>`;
+    return;
+  }
+
+  list.innerHTML = lastRenderedBuyerRequirements.map((lead) => `
+    <article class="rounded-xl border border-slate-200 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">${escapeHtml(requirementStatusLabel(lead.status))}</span>
+        <button type="button" onclick="deleteBuyerRequirement(${Number(lead.id)})" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">${escapeHtml(t("buyer_requirement_delete"))}</button>
+      </div>
+      <p class="mt-3 whitespace-pre-wrap text-sm font-semibold text-slate-900">${escapeHtml(lead.requirement_text)}</p>
+      <p class="mt-2 text-xs text-slate-500">${requirementCardMeta(lead)}</p>
+    </article>`).join("");
+}
+
+function renderAdminRequirementQueue() {
+  const list = document.getElementById("adminRequirementList");
+  if (!list || lastRenderedAdminRequirements === null) return;
+  if (!lastRenderedAdminRequirements.length) {
+    list.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_requirements_empty"))}</p>`;
+    return;
+  }
+
+  list.innerHTML = lastRenderedAdminRequirements.map((lead) => {
+    const contact = lead.contact_opt_in && lead.contact_phone
+      ? `${escapeHtml(lead.contact_name || "")} · ${escapeHtml(lead.contact_phone)}`
+      : escapeHtml(t("buyer_requirement_contacts_unavailable"));
+    return `
+      <article class="rounded-xl border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">#${Number(lead.id)} · ${escapeHtml(requirementStatusLabel(lead.status))}</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="updateAdminRequirementStatus(${Number(lead.id)}, 'approved')" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">${escapeHtml(t("admin_requirement_approve"))}</button>
+            <button type="button" onclick="updateAdminRequirementStatus(${Number(lead.id)}, 'rejected')" class="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-50">${escapeHtml(t("admin_requirement_reject"))}</button>
+            <button type="button" onclick="deleteAdminRequirement(${Number(lead.id)})" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">${escapeHtml(t("admin_requirement_delete"))}</button>
+          </div>
+        </div>
+        <p class="mt-3 whitespace-pre-wrap text-sm font-semibold text-slate-900">${escapeHtml(lead.requirement_text)}</p>
+        <p class="mt-2 text-xs text-slate-500">${requirementCardMeta(lead)}</p>
+        <p class="mt-2 text-sm text-slate-700">${contact}</p>
+      </article>`;
+  }).join("");
+}
+
+function renderSupplierRequirementLeads() {
+  const list = document.getElementById("supplierRequirementList");
+  if (!list || lastRenderedSupplierLeads === null) return;
+  if (!lastRenderedSupplierLeads.length) {
+    list.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("supplier_buyer_leads_empty"))}</p>`;
+    return;
+  }
+
+  list.innerHTML = lastRenderedSupplierLeads.map((lead) => {
+    const contact = lead.contact_opt_in && lead.contact_phone
+      ? `${escapeHtml(lead.contact_name || "")} · ${escapeHtml(lead.contact_phone)}`
+      : escapeHtml(t("buyer_requirement_contacts_unavailable"));
+    const channels = lead.contact_opt_in && lead.contact_phone
+      ? [
+          lead.allow_call ? t("buyer_requirement_call") : "",
+          lead.allow_whatsapp ? t("buyer_requirement_whatsapp") : "",
+        ].filter(Boolean).join(" · ")
+      : "";
+    return `
+      <article class="rounded-xl border border-slate-200 p-4">
+        <p class="text-xs font-bold text-emerald-800">${requirementCardMeta(lead)}</p>
+        <p class="mt-2 whitespace-pre-wrap text-sm font-semibold text-slate-900">${escapeHtml(lead.requirement_text)}</p>
+        <p class="mt-2 text-sm text-slate-700">${contact}</p>
+        ${channels ? `<p class="mt-1 text-xs text-slate-500">${escapeHtml(channels)}</p>` : ""}
+      </article>`;
+  }).join("");
 }
 
 function populateCategorySelect(
@@ -1908,13 +3143,13 @@ function populateCategorySelect(
   const disabled = categoryList.filter((category) => category?.is_enabled === false);
 
   enabled.forEach((category) => {
-    options.push(`<option value="${category.id}">${escapeHtml(category.name)}</option>`);
+    options.push(`<option value="${category.id}">${escapeHtml(localizedCategoryName(category))}</option>`);
   });
 
   if (!enabledOnly && includeDisabled) {
     disabled.forEach((category) => {
       options.push(
-        `<option value="${category.id}" disabled>${escapeHtml(category.name)}${escapeHtml(t("coming_soon_suffix"))}</option>`,
+        `<option value="${category.id}" disabled>${escapeHtml(localizedCategoryName(category))}${escapeHtml(t("coming_soon_suffix"))}</option>`,
       );
     });
   }
@@ -1968,7 +3203,7 @@ function renderComingSoonCategories() {
         <article class="gh-coming-soon-card">
           <p class="gh-badge-soon"><i class="fa-regular fa-clock"></i> ${escapeHtml(t("coming_soon_badge"))}</p>
           <h3 class="mt-2 font-display text-lg font-bold text-slate-900">
-            <i class="${escapeHtml(icon)} mr-2 text-brand-700"></i>${escapeHtml(category.name)}
+            <i class="${escapeHtml(icon)} mr-2 text-brand-700"></i>${escapeHtml(localizedCategoryName(category))}
           </h3>
           <p class="mt-1 text-sm text-slate-600">${escapeHtml(t("coming_soon_desc"))}</p>
         </article>
@@ -2076,11 +3311,15 @@ function supplierItemCardMarkup(supplier, service) {
                 t("home_contact_number"),
               )} ${escapeHtml(t("home_contact_hidden"))}</p>`
         }
-        <p class="mt-1 text-sm text-amber-700">
-          ${escapeHtml(t("home_rating_label"))} ${ratingStars(supplier.average_rating)} (${Number(
-            supplier.average_rating || 0,
-          ).toFixed(1)}/5, ${supplier.total_reviews || 0} ${escapeHtml(t("home_reviews_suffix"))})
-        </p>
+        ${
+          Number(supplier.total_reviews || 0) > 0
+            ? `<p class="mt-1 text-sm text-amber-700">
+                ${escapeHtml(t("home_rating_label"))} ${ratingStars(supplier.average_rating)} (${Number(
+                  supplier.average_rating || 0,
+                ).toFixed(1)}/5, ${supplier.total_reviews} ${escapeHtml(t("home_reviews_suffix"))})
+              </p>`
+            : ""
+        }
       </div>
 
       <div class="mt-4 flex flex-wrap gap-2">
@@ -2123,7 +3362,11 @@ function renderSuppliers(suppliers, options = {}) {
     const urlParams = new URLSearchParams(window.location.search);
     const showAll = urlParams.get("all") === "1";
     const hasQuery = Boolean((urlParams.get("keyword") || urlParams.get("q") || "").trim());
-    const limitPerCategory = showAll || hasQuery ? null : 3;
+    const limitPerCategory = Object.hasOwn(options, "limitPerCategory")
+      ? options.limitPerCategory
+      : showAll || hasQuery
+        ? null
+        : 3;
     renderSuppliersCategoryWise(wrap, suppliers, { emptyMessage, limitPerCategory });
     return;
   }
@@ -2287,6 +3530,51 @@ async function loadSiteSettingsPublic() {
   applyPublicSupportContacts(out.data);
 }
 
+function normalizeWhatsappBusinessDigits(rawPhone) {
+  const digits = String(rawPhone || "").replace(/[^\d]/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
+function buildSupplierWhatsappRegisterUrl(rawPhone) {
+  const digits = normalizeWhatsappBusinessDigits(rawPhone);
+  if (digits.length < 10 || digits.length > 15) return "";
+  return `https://wa.me/${digits}?text=${encodeURIComponent(SUPPLIER_WHATSAPP_REGISTER_MESSAGE)}`;
+}
+
+async function copySupplierWhatsappMessage(buttonEl) {
+  const card = buttonEl?.closest("[data-gh-wa-register-card]") || document;
+  const statusEl = card.querySelector("[data-gh-wa-copy-status]");
+  let copied = false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(SUPPLIER_WHATSAPP_REGISTER_MESSAGE);
+      copied = true;
+    }
+  } catch (_) {
+    copied = false;
+  }
+  if (!copied) {
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = SUPPLIER_WHATSAPP_REGISTER_MESSAGE;
+      textarea.setAttribute("readonly", "readonly");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      copied = document.execCommand("copy");
+      document.body.removeChild(textarea);
+    } catch (_) {
+      copied = false;
+    }
+  }
+  if (statusEl) {
+    statusEl.textContent = t(copied ? "wa_reg_copy_success" : "wa_reg_copy_failed");
+    statusEl.classList.remove("hidden");
+  }
+}
+
 function applyPublicSupportContacts(data) {
   const email = String(data?.public_support_email || "").trim();
   const phone = String(data?.public_support_phone || "").trim();
@@ -2306,9 +3594,324 @@ function applyPublicSupportContacts(data) {
 
   const helpWhatsappLink = document.getElementById("helpWhatsappLink");
   if (helpWhatsappLink && whatsapp) {
-    const digits = whatsapp.replace(/[^\d]/g, "");
-    if (digits) helpWhatsappLink.setAttribute("href", `https://wa.me/${digits}`);
+    const digits = normalizeWhatsappBusinessDigits(whatsapp);
+    if (digits.length >= 10 && digits.length <= 15) {
+      helpWhatsappLink.setAttribute("href", `https://wa.me/${digits}`);
+    }
   }
+
+  const waRegisterUrl = buildSupplierWhatsappRegisterUrl(whatsapp);
+  const waAvailable = Boolean(waRegisterUrl);
+  document.querySelectorAll("[data-gh-wa-register-btn]").forEach((btn) => {
+    btn.setAttribute("href", waAvailable ? waRegisterUrl : "#wa-fallback");
+    btn.setAttribute("aria-disabled", waAvailable ? "false" : "true");
+    if (waAvailable) {
+      btn.setAttribute("target", "_blank");
+      btn.setAttribute("rel", "noopener noreferrer");
+    } else {
+      btn.removeAttribute("target");
+      btn.removeAttribute("rel");
+    }
+    btn.classList.toggle("hidden", !waAvailable);
+  });
+  document.querySelectorAll("[data-gh-wa-register-unavailable]").forEach((el) => {
+    el.classList.toggle("hidden", waAvailable);
+  });
+  document.querySelectorAll("[data-gh-wa-fallback-call]").forEach((link) => {
+    link.classList.toggle("hidden", !phone);
+    if (phone) link.setAttribute("href", `tel:${phone}`);
+    const phoneText = link.querySelector("[data-gh-wa-fallback-phone-text]");
+    if (phoneText) phoneText.textContent = phone;
+  });
+  document.querySelectorAll("[data-gh-wa-fallback-email]").forEach((link) => {
+    link.classList.toggle("hidden", !email);
+    if (email) link.setAttribute("href", `mailto:${email}`);
+  });
+}
+
+function switchRegisterMode(mode) {
+  const isSupplier = mode !== "account";
+  const supplierPanel = document.getElementById("selfSupplierRegPanel");
+  const accountPanel = document.getElementById("accountRegPanel");
+  const supplierBtn = document.getElementById("regModeSupplierBtn");
+  const accountBtn = document.getElementById("regModeAccountBtn");
+  if (supplierPanel) supplierPanel.classList.toggle("hidden", !isSupplier);
+  if (accountPanel) accountPanel.classList.toggle("hidden", isSupplier);
+  if (supplierBtn) {
+    supplierBtn.classList.toggle("is-active", isSupplier);
+    supplierBtn.setAttribute("aria-selected", isSupplier ? "true" : "false");
+  }
+  if (accountBtn) {
+    accountBtn.classList.toggle("is-active", !isSupplier);
+    accountBtn.setAttribute("aria-selected", !isSupplier ? "true" : "false");
+  }
+}
+
+function renderSelfRegCategoryTiles() {
+  const container = document.getElementById("selfRegCategoryTiles");
+  if (!container) return;
+  const lang = getLangMode() === "english" ? "en" : "hi";
+  const categoryByKey = new Map(categoryList.map((cat) => [cat.key, cat]));
+
+  container.innerHTML = SELF_REG_TILE_CONFIG.map((tile) => {
+    const matched = categoryByKey.get(tile.key);
+    const catId = matched ? Number(matched.id) : "";
+    const isSelected = selfRegSelectedCategoryKey === tile.key;
+    const label = tile[lang];
+    return `<button type="button" data-tile-key="${escapeHtml(tile.key)}" data-cat-id="${catId || ""}" aria-pressed="${isSelected ? "true" : "false"}" onclick="selectSelfRegCategory(this.dataset.tileKey, Number(this.dataset.catId) || null)" class="gh-picture-tile ${isSelected ? "is-selected" : ""}">
+      <span class="text-2xl leading-none" aria-hidden="true">${tile.emoji}</span>
+      <span class="text-xs font-bold text-slate-900 sm:text-sm">${escapeHtml(label)}</span>
+    </button>`;
+  }).join("");
+
+  renderSelfRegQuickItems();
+}
+
+function renderSelfRegQuickItems() {
+  const chipsWrap = document.getElementById("selfRegQuickItemChips");
+  if (!chipsWrap) return;
+  const tile = SELF_REG_TILE_CONFIG.find((entry) => entry.key === selfRegSelectedCategoryKey);
+  if (!tile) {
+    chipsWrap.classList.add("hidden");
+    chipsWrap.classList.remove("flex");
+    chipsWrap.innerHTML = "";
+    return;
+  }
+  const lang = getLangMode() === "english" ? "en" : "hi";
+  const items = tile.items[lang] || [];
+  chipsWrap.classList.remove("hidden");
+  chipsWrap.classList.add("flex");
+  chipsWrap.innerHTML = items.map((name) => `<button type="button" data-item-name="${escapeHtml(name)}" onclick="setSelfRegQuickItem(this.dataset.itemName)" class="gh-tag-chip">${escapeHtml(name)}</button>`).join("");
+}
+
+function selectSelfRegCategory(key, categoryId) {
+  selfRegSelectedCategoryKey = key || "";
+  selfRegSelectedCategoryId = categoryId || null;
+  renderSelfRegCategoryTiles();
+}
+
+function setSelfRegQuickItem(itemName) {
+  const input = document.getElementById("selfRegItemName");
+  if (input) input.value = String(itemName || "").trim();
+}
+
+function setSelfRegStatus(elementId, text, isError = false) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove("hidden", "text-rose-700", "text-emerald-800", "text-slate-700");
+  el.classList.add(isError ? "text-rose-700" : "text-emerald-800");
+}
+
+async function sendSelfSupplierOtp() {
+  const phone = document.getElementById("selfRegPhone")?.value?.trim() || "";
+  const name = document.getElementById("selfRegOwnerName")?.value?.trim() || "";
+  if (!phone) {
+    setSelfRegStatus("selfRegOtpStatus", t("register_phone_required"), true);
+    return;
+  }
+  const btn = document.getElementById("selfRegSendOtpBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const out = await requestJSON("/api/auth/otp/request", {
+      method: "POST",
+      body: JSON.stringify({ phone, role: "supplier", name: name || undefined }),
+    });
+    if (out.status === 200) {
+      document.getElementById("selfRegOtpWrap")?.classList.remove("hidden");
+      const msg = out.data?.otp
+        ? t("self_reg_otp_sent_demo").replace("{otp}", String(out.data.otp))
+        : t("self_reg_otp_sent");
+      setSelfRegStatus("selfRegOtpStatus", msg, false);
+    } else {
+      const detail = out.data?.detail ? `${out.data.detail} — ` : "";
+      setSelfRegStatus("selfRegOtpStatus", `${detail}${t("self_reg_otp_fail_wa_hint")}`, true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function verifySelfSupplierOtp() {
+  const phone = document.getElementById("selfRegPhone")?.value?.trim() || "";
+  const otp = document.getElementById("selfRegOtpCode")?.value?.trim() || "";
+  if (!phone) {
+    setSelfRegStatus("selfRegOtpStatus", t("register_phone_required"), true);
+    return;
+  }
+  if (!otp) {
+    setSelfRegStatus("selfRegOtpStatus", t("self_reg_otp_invalid"), true);
+    return;
+  }
+  const btn = document.getElementById("selfRegVerifyOtpBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const out = await requestJSON("/api/auth/otp/verify", {
+      method: "POST",
+      body: JSON.stringify({ phone, role: "supplier", otp }),
+    });
+    if (out.status === 200 && out.data?.access_token) {
+      localStorage.setItem("access_token", out.data.access_token);
+      document.getElementById("selfRegOtpVerifiedBadge")?.classList.remove("hidden");
+      setSelfRegStatus("selfRegOtpStatus", t("self_reg_otp_verified"), false);
+      await refreshCurrentUser();
+      if (selfRegPendingPhotoFile) {
+        await uploadSelfRegPhotoFile(selfRegPendingPhotoFile);
+      }
+    } else {
+      setSelfRegStatus("selfRegOtpStatus", out.data?.detail || t("self_reg_otp_invalid"), true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function uploadSelfRegPhotoFile(file) {
+  if (!file) return "";
+  const formData = new FormData();
+  formData.append("file", file);
+  try {
+    const res = await fetch("/api/suppliers/upload-image", {
+      method: "POST",
+      headers: { ...authHeader() },
+      body: formData,
+    });
+    if (res.status === 501) {
+      setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_disabled"), false);
+      selfRegPendingPhotoFile = null;
+      return "";
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.url) {
+      selfRegUploadedPhotoUrl = String(data.url);
+      selfRegPendingPhotoFile = null;
+      setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_uploaded"), false);
+      return selfRegUploadedPhotoUrl;
+    }
+    setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_failed"), true);
+    return "";
+  } catch (_) {
+    setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_failed"), true);
+    return "";
+  }
+}
+
+async function handleSelfRegPhotoSelect(event) {
+  const file = event?.target?.files?.[0] || null;
+  const preview = document.getElementById("selfRegPhotoPreview");
+  selfRegUploadedPhotoUrl = "";
+  selfRegPendingPhotoFile = file;
+  if (!file) {
+    if (preview) {
+      preview.src = "";
+      preview.classList.add("hidden");
+    }
+    document.getElementById("selfRegPhotoStatus")?.classList.add("hidden");
+    return;
+  }
+  if (preview && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove("hidden");
+  }
+  if (localStorage.getItem("access_token") && (currentUserRole === "supplier" || currentUserRole === "admin")) {
+    await uploadSelfRegPhotoFile(file);
+  } else {
+    setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_selected"), false);
+  }
+}
+
+async function submitSelfSupplierRegistration() {
+  const resultEl = document.getElementById("selfRegResult");
+  const showResult = (msg) => {
+    if (!resultEl) return;
+    resultEl.textContent = msg;
+    resultEl.classList.remove("hidden");
+  };
+
+  if (!localStorage.getItem("access_token") || !["supplier", "admin"].includes(currentUserRole)) {
+    showResult(t("self_reg_otp_required"));
+    return;
+  }
+
+  const phone = document.getElementById("selfRegPhone")?.value?.trim() || "";
+  const businessName = document.getElementById("selfRegShopName")?.value?.trim() || "";
+  const village = document.getElementById("selfRegVillage")?.value?.trim() || "";
+  const itemName = document.getElementById("selfRegItemName")?.value?.trim() || "";
+  const priceRaw = document.getElementById("selfRegPrice")?.value?.trim() || "";
+  const priceUnitType = document.getElementById("selfRegPriceUnit")?.value?.trim() || "per_item";
+
+  if (businessName.length < 2 || village.length < 5 || phone.length < 7) {
+    showResult(t("self_reg_shop_required"));
+    return;
+  }
+
+  let parsedPrice = null;
+  if (priceRaw) {
+    parsedPrice = Number(priceRaw);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      showResult(t("self_reg_price_invalid"));
+      return;
+    }
+  }
+
+  const submitBtn = document.getElementById("selfRegSubmitBtn");
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    if (selfRegPendingPhotoFile && !selfRegUploadedPhotoUrl) {
+      await uploadSelfRegPhotoFile(selfRegPendingPhotoFile);
+    }
+
+    const profileOut = await requestJSON("/api/suppliers/profile", {
+      method: "POST",
+      body: JSON.stringify({
+        business_name: businessName,
+        phone,
+        address: village,
+      }),
+    });
+    if (profileOut.status !== 200) {
+      showResult(profileOut.data?.detail || t("result_request_failed"));
+      return;
+    }
+
+    const selectedTile = SELF_REG_TILE_CONFIG.find((entry) => entry.key === selfRegSelectedCategoryKey);
+    const serviceItemName = itemName || (selectedTile ? selectedTile[getLangMode() === "english" ? "en" : "hi"] : "");
+    if (serviceItemName && serviceItemName.length >= 2) {
+      const serviceOut = await requestJSON("/api/suppliers/services", {
+        method: "POST",
+        body: JSON.stringify({
+          category_id: selfRegSelectedCategoryId || null,
+          item_name: serviceItemName,
+          photo_url_1: selfRegUploadedPhotoUrl || null,
+          price: parsedPrice,
+          price_unit_type: priceUnitType,
+          availability: "available",
+        }),
+      });
+      if (serviceOut.status !== 200) {
+        const detail = serviceOut.data?.detail || t("result_request_failed");
+        showResult(`${t("self_reg_success")}\n(${detail})`);
+        document.getElementById("selfRegSuccessLinks")?.classList.remove("hidden");
+        document.getElementById("selfRegSuccessLinks")?.classList.add("flex");
+        return;
+      }
+    }
+
+    showResult(t("self_reg_success"));
+    document.getElementById("selfRegSuccessLinks")?.classList.remove("hidden");
+    document.getElementById("selfRegSuccessLinks")?.classList.add("flex");
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+function initSelfSupplierRegistration() {
+  if (!document.getElementById("selfSupplierRegPanel")) return;
+  populatePriceUnitSelect("selfRegPriceUnit", {
+    placeholderKey: "supplier_service_price_unit_placeholder",
+    defaultValue: "per_item",
+  });
+  renderSelfRegCategoryTiles();
 }
 
 async function loadSiteSettingsForAdmin() {
@@ -2328,7 +3931,7 @@ async function loadSiteSettingsForAdmin() {
     if (supportEmail) supportEmail.value = out.data.public_support_email || "";
     if (supportPhone) supportPhone.value = out.data.public_support_phone || "";
     if (supportWhatsapp) supportWhatsapp.value = out.data.public_support_whatsapp || "";
-    setText("adminOutput", t("admin_settings_loaded"));
+    setLocalizedText("adminOutput", "admin_settings_loaded");
   } else {
     setJSON("adminOutput", out);
   }
@@ -2353,7 +3956,7 @@ async function saveSiteSettingsForAdmin() {
   const out = await requestJSON("/api/admin/site-settings", { method: "PUT", body: JSON.stringify(payload) });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   if (out.status === 200) {
-    setText("adminOutput", t("admin_settings_saved"));
+    setLocalizedText("adminOutput", "admin_settings_saved");
     await loadSiteSettingsPublic();
   } else {
     setJSON("adminOutput", out);
@@ -2422,7 +4025,7 @@ function renderHomeCategoryColumns() {
 }
 
 async function loadHomeCategoryItems() {
-  if (!document.getElementById("homeCategoryColumns")) return;
+  if (!document.getElementById("homeCategoryColumns") && !document.getElementById("homeItemsPopular")) return;
   const out = await requestJSON("/api/suppliers/search");
   if (out.status !== 200 || !Array.isArray(out.data)) {
     Object.values(HOME_CATEGORY_COLUMNS).forEach((config) => {
@@ -2452,6 +4055,126 @@ async function loadHomeCategoryItems() {
     });
   });
   renderHomeCategoryColumns();
+  renderPopularSuppliers();
+}
+
+function renderMarketingCategoryCards() {
+  const grid = document.getElementById("categoryGrid");
+  if (!grid) return;
+  if (!categoriesLoaded) {
+    grid.innerHTML = `<p class="text-sm text-rose-700" role="status">${escapeHtml(t("category_load_failed"))}</p>`;
+    return;
+  }
+  if (!categoryList.length) {
+    grid.innerHTML = `<p class="text-sm text-slate-600">${escapeHtml(t("coming_soon_empty"))}</p>`;
+    return;
+  }
+
+  const isEnglish = getLangMode() === "english";
+  const localizedTitles = isEnglish
+    ? {
+        building_material: "Building Materials",
+        vehicle_booking: "Vehicles",
+        agriculture_supplies: "Agriculture",
+        equipment_rental: "Equipment Rental",
+        local_services: "Local Services",
+      }
+    : {
+        building_material: "निर्माण सामग्री",
+        vehicle_booking: "वाहन",
+        agriculture_supplies: "कृषि",
+        equipment_rental: "उपकरण किराया",
+        local_services: "स्थानीय सेवाएं",
+      };
+  const localizedDescriptions = isEnglish
+    ? {
+        building_material: "Cement, sand, stone chips, steel and other construction materials",
+        vehicle_booking: "Local transport, trucks, tractors and travel vehicles",
+        agriculture_supplies: "Seeds, fertilizer, pesticides and farming services",
+        equipment_rental: "JCB, excavator, crane and construction equipment rental",
+      }
+    : {
+        building_material: "सीमेंट, बालू, गिट्टी, स्टील और अन्य निर्माण सामग्री",
+        vehicle_booking: "स्थानीय ट्रांसपोर्ट, ट्रक, ट्रैक्टर और यात्रा वाहन",
+        agriculture_supplies: "बीज, खाद, कीटनाशक और खेती से जुड़ी सेवाएं",
+        equipment_rental: "JCB, एक्सकेवेटर, क्रेन और निर्माण उपकरण किराया",
+      };
+  const localizedItems = isEnglish
+    ? {}
+    : {
+        building_material: ["सीमेंट", "बालू", "गिट्टी", "स्टील"],
+        vehicle_booking: ["ट्रक", "ट्रैक्टर", "ऑटो", "यात्रा"],
+        agriculture_supplies: ["बीज", "खाद", "कीटनाशक", "उपकरण"],
+        equipment_rental: ["जेसीबी", "खुदाई मशीन", "क्रेन", "जनरेटर"],
+      };
+
+  grid.innerHTML = categoryList.map((category) => {
+    const key = category.key;
+    const config = CATEGORY_MARKETING_CONFIG[key] || {};
+    const enabled = Boolean(category.is_enabled);
+    const title = localizedTitles[key] || category.name;
+    const description = localizedDescriptions[key] || t("category_browse_desc");
+    const items = localizedItems[key] || config.items || [];
+    const icon = config.icon || CATEGORY_UI_CONFIG[key]?.icon || "fa-solid fa-tags";
+    const actionText = enabled ? (isEnglish ? "View all" : "सभी देखें") : (isEnglish ? "Coming soon" : "जल्द आ रहा है");
+
+    return `
+      <article class="gh-category-card flex flex-col p-5">
+        <div class="flex h-12 w-12 items-center justify-center rounded-2xl ${enabled ? "bg-brand-50 text-brand-700" : "bg-slate-100 text-slate-500"}">
+          <i class="${escapeHtml(icon)} text-xl"></i>
+        </div>
+        <h3 class="font-display mt-4 text-lg font-extrabold text-slate-900">${escapeHtml(title)}</h3>
+        <p class="mt-2 text-sm leading-6 text-slate-600">${escapeHtml(description)}</p>
+        ${items.length ? `<p class="mt-3 text-xs font-semibold text-slate-500">${items.map(escapeHtml).join(" · ")}</p>` : ""}
+        <button type="button" ${enabled ? `onclick="searchCategory(${Number(category.id)})"` : "disabled"}
+          class="mt-auto rounded-xl ${enabled ? "bg-brand-700 text-white hover:bg-brand-900" : "cursor-not-allowed border border-slate-200 bg-slate-50 text-slate-500"} px-4 py-2.5 text-sm font-bold"
+          aria-label="${escapeHtml(`${actionText}: ${title}`)}">
+          ${actionText}
+        </button>
+      </article>
+    `;
+  }).join("");
+}
+
+async function searchCategory(categoryId) {
+  const category = categoryList.find((entry) => Number(entry.id) === Number(categoryId));
+  if (!category || !category.is_enabled) return;
+  const globalInput = document.getElementById("globalSearchInput");
+  if (globalInput) globalInput.value = "";
+  await searchSuppliers("advanced", { categoryId: category.id });
+  document.getElementById("searchResults")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderPopularSuppliers() {
+  const wrap = document.getElementById("homeItemsPopular");
+  if (!wrap) return;
+
+  if (!homeCategoryItems.length) {
+    const emptyText = getLangMode() === "english"
+      ? "No supplier listings are available yet."
+      : "अभी कोई supplier listing उपलब्ध नहीं है।";
+    wrap.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">${escapeHtml(emptyText)}</div>`;
+    return;
+  }
+
+  const seenSupplierIds = new Set();
+  const cards = [];
+  homeCategoryItems
+    .sort((a, b) => Number(b.supplier.average_rating || 0) - Number(a.supplier.average_rating || 0))
+    .forEach((item) => {
+      if (seenSupplierIds.has(item.supplier.id) || cards.length >= 6) return;
+      seenSupplierIds.add(item.supplier.id);
+      cards.push(homeCategoryItemCardMarkup(item.supplier, item.service));
+    });
+
+  if (!cards.length) {
+    const emptyText = getLangMode() === "english"
+      ? "No supplier listings are available yet."
+      : "अभी कोई supplier listing उपलब्ध नहीं है।";
+    wrap.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">${escapeHtml(emptyText)}</div>`;
+    return;
+  }
+  wrap.innerHTML = cards.join("");
 }
 
 function initHomeCategoryFilters() {
@@ -2475,7 +4198,9 @@ function normalizedInputValue(elementId) {
 
 async function searchSuppliers(searchMode = "advanced", options = {}) {
   const silent = options.silent === true;
-  const categoryId = document.getElementById("categorySelect")?.value || "";
+  const searchSection = document.getElementById("searchResults");
+  if (searchSection && !silent) searchSection.classList.remove("hidden");
+  const categoryId = options.categoryId ?? document.getElementById("categorySelect")?.value ?? "";
   const globalQuery = normalizedInputValue("globalSearchInput");
   const advancedQuery = normalizedInputValue("supplierQuery") || globalQuery;
   const keywordQuery = normalizedInputValue("supplierKeyword") || globalQuery;
@@ -2487,7 +4212,7 @@ async function searchSuppliers(searchMode = "advanced", options = {}) {
 
   if (searchMode === "keyword") {
     if (!keywordQuery) {
-      setText("actionResult", t("home_keyword_required"));
+      setLocalizedText("actionResult", "home_keyword_required");
       return;
     }
     if (keywordQuery) {
@@ -2508,6 +4233,7 @@ async function searchSuppliers(searchMode = "advanced", options = {}) {
   if (out.status !== 200 || !Array.isArray(out.data)) {
     lastRenderedSearchSuppliers = [];
     renderSuppliers([], { emptyMessage: t("home_no_suppliers") });
+    setGlobalSearchStatus(t("global_search_failed"), "global_search_failed");
     if (!silent) {
       setJSON("actionResult", out);
     }
@@ -2517,9 +4243,17 @@ async function searchSuppliers(searchMode = "advanced", options = {}) {
   lastRenderedSearchSuppliers = out.data;
   upsertSupplierCache(out.data);
 
-  renderSuppliers(lastRenderedSearchSuppliers, { emptyMessage: t("home_no_suppliers") });
+  renderSuppliers(lastRenderedSearchSuppliers, {
+    emptyMessage: t("home_no_suppliers"),
+    ...(categoryId ? { limitPerCategory: null } : {}),
+  });
+  setGlobalSearchStatus(
+    formatMessage(t("home_search_result_count"), { count: out.data.length }),
+    "home_search_result_count",
+    { count: out.data.length },
+  );
   if (!silent) {
-    setText("actionResult", formatMessage(t("home_search_result_count"), { count: out.data.length }));
+    setLocalizedText("actionResult", "home_search_result_count", { count: out.data.length });
   }
 }
 
@@ -2583,24 +4317,18 @@ async function callSupplier(supplierId) {
 
   if (!token) {
     if (supplier && supplier.phone) {
-      setText("actionResult", formatMessage(t("action_guest_direct_call"), { phone: supplier.phone }));
+      setLocalizedText("actionResult", "action_guest_direct_call", { phone: supplier.phone });
       triggerPhoneCall(supplier.phone);
       return;
     }
-    setText("actionResult", t("action_supplier_phone_unavailable"));
+    setLocalizedText("actionResult", "action_supplier_phone_unavailable");
     return;
   }
 
   const out = await requestJSON(`/api/suppliers/${supplierId}/call`, { method: "POST" });
   if (handleUnauthorizedResult(out, "actionResult")) return;
   if (out.status === 200) {
-    setText(
-      "actionResult",
-      formatMessage(t("action_call_logged"), {
-        supplierId,
-        phone: out.data.phone,
-      }),
-    );
+    setLocalizedText("actionResult", "action_call_logged", { supplierId, phone: out.data.phone });
     if (out.data?.phone) {
       triggerPhoneCall(out.data.phone);
     }
@@ -2612,14 +4340,14 @@ async function callSupplier(supplierId) {
 async function bookViaWhatsApp(supplierId) {
   const supplier = supplierCache[supplierId];
   if (!supplier) {
-    setText("actionResult", t("action_supplier_missing_refresh"));
+    setLocalizedText("actionResult", "action_supplier_missing_refresh");
     return;
   }
 
   const description = getBookingDescription(supplier);
   const token = localStorage.getItem("access_token");
   if (token && !["user", "admin"].includes(currentUserRole)) {
-    setText("actionResult", t("buyer_action_only"));
+    setLocalizedText("actionResult", "buyer_action_only");
     return;
   }
   // Pre-open the tab to avoid popup blockers (some browsers block window.open after async awaits).
@@ -2639,14 +4367,14 @@ async function bookViaWhatsApp(supplierId) {
     const guestName = prefilledGuestName || window.prompt(t("prompt_guest_name"), "");
     if (guestName === null || guestName.trim().length < 2) {
       if (pendingTab) pendingTab.close();
-      setText("actionResult", t("error_guest_name"));
+      setLocalizedText("actionResult", "error_guest_name");
       return;
     }
 
     const guestPhone = prefilledGuestPhone || window.prompt(t("prompt_guest_phone"), "");
     if (guestPhone === null || !isLikelyPhoneNumber(guestPhone)) {
       if (pendingTab) pendingTab.close();
-      setText("actionResult", t("error_guest_phone"));
+      setLocalizedText("actionResult", "error_guest_phone");
       return;
     }
 
@@ -2670,13 +4398,10 @@ async function bookViaWhatsApp(supplierId) {
     return;
   }
 
-  setText(
-    "actionResult",
-    formatMessage(t("action_booking_created_whatsapp"), {
-      bookingId: out.data.booking_id,
-      phone: out.data.phone,
-    }),
-  );
+  setLocalizedText("actionResult", "action_booking_created_whatsapp", {
+    bookingId: out.data.booking_id,
+    phone: out.data.phone,
+  });
 
   if (out.data.whatsapp_url) {
     if (pendingTab) {
@@ -2692,11 +4417,11 @@ async function bookViaWhatsApp(supplierId) {
 async function rateSupplier(supplierId) {
   const token = localStorage.getItem("access_token");
   if (!token) {
-    setText("actionResult", t("error_login_for_rating"));
+    setLocalizedText("actionResult", "error_login_for_rating");
     return;
   }
   if (!["user", "admin"].includes(currentUserRole)) {
-    setText("actionResult", t("buyer_action_only"));
+    setLocalizedText("actionResult", "buyer_action_only");
     return;
   }
 
@@ -2705,13 +4430,13 @@ async function rateSupplier(supplierId) {
 
   const rating = Number(ratingRaw);
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    setText("actionResult", t("error_rating_range"));
+    setLocalizedText("actionResult", "error_rating_range");
     return;
   }
 
   const comment = window.prompt(t("prompt_comment"), "");
   if (comment === null || comment.trim().length < 2) {
-    setText("actionResult", t("error_comment_min"));
+    setLocalizedText("actionResult", "error_comment_min");
     return;
   }
 
@@ -2727,7 +4452,7 @@ async function rateSupplier(supplierId) {
     return;
   }
 
-  setText("actionResult", formatMessage(t("action_rating_saved"), { supplierId }));
+  setLocalizedText("actionResult", "action_rating_saved", { supplierId });
   await searchSuppliers();
 }
 
@@ -2740,7 +4465,7 @@ async function saveSupplierProfile() {
   };
   const hasAllRequired = payload.business_name && payload.phone && payload.address;
   if (!hasAllRequired) {
-    setText("supplierResult", t("error_supplier_profile_fields_required"));
+    setLocalizedText("supplierResult", "error_supplier_profile_fields_required");
     return;
   }
 
@@ -2752,10 +4477,7 @@ async function saveSupplierProfile() {
   if (handleUnauthorizedResult(out, "supplierResult")) return;
   if (out.status === 200 && out.data && typeof out.data.id === "number") {
     activeSupplierProfileId = out.data.id;
-    setText(
-      "supplierResult",
-      formatMessage(t("supplier_profile_saved_with_id"), { supplierId: out.data.id }),
-    );
+    setLocalizedText("supplierResult", "supplier_profile_saved_with_id", { supplierId: out.data.id });
     return;
   }
   setJSON("supplierResult", out);
@@ -2812,7 +4534,7 @@ async function addSupplierService() {
   const photo3 = document.getElementById("svcPhoto3")?.value.trim() || "";
 
   if (!itemName) {
-    setText("supplierResult", t("error_item_name_or_details_required"));
+    setLocalizedText("supplierResult", "error_item_name_or_details_required");
     return;
   }
 
@@ -2830,7 +4552,7 @@ async function addSupplierService() {
   if (categoryRaw) {
     const categoryId = Number(categoryRaw);
     if (!Number.isFinite(categoryId) || categoryId <= 0) {
-      setText("supplierResult", t("error_invalid_category_id"));
+      setLocalizedText("supplierResult", "error_invalid_category_id");
       return;
     }
     payload.category_id = categoryId;
@@ -2838,7 +4560,7 @@ async function addSupplierService() {
   if (priceRaw) {
     const price = Number(priceRaw);
     if (!Number.isFinite(price) || price <= 0) {
-      setText("supplierResult", t("error_invalid_price"));
+      setLocalizedText("supplierResult", "error_invalid_price");
       return;
     }
     payload.price = price;
@@ -2847,25 +4569,172 @@ async function addSupplierService() {
   const out = await requestJSON("/api/suppliers/services", { method: "POST", body: JSON.stringify(payload) });
   if (handleUnauthorizedResult(out, "supplierResult")) return;
   if (out.status === 200 && out.data?.id) {
-    setText("supplierResult", `Item saved. Auto-generated Item ID: ${out.data.id}`);
+    setLocalizedText("supplierResult", "supplier_item_saved", { serviceId: out.data.id });
     return;
   }
   setJSON("supplierResult", out);
+}
+
+async function submitBuyerRequirement(event) {
+  event?.preventDefault();
+  const requirementText = document.getElementById("buyerRequirementText")?.value.trim() || "";
+  const location = document.getElementById("buyerRequirementLocation")?.value.trim() || "";
+  const contactName = document.getElementById("buyerRequirementName")?.value.trim() || "";
+  const contactPhone = document.getElementById("buyerRequirementPhone")?.value.trim() || "";
+  const contactOptIn = Boolean(document.getElementById("buyerRequirementContactOptIn")?.checked);
+  const isAuthenticated = Boolean(localStorage.getItem("access_token"));
+
+  if (requirementText.length < 3) {
+    setLocalizedText("buyerRequirementOutput", "buyer_requirement_text_required");
+    return;
+  }
+  if (!isAuthenticated && contactName.length < 2) {
+    setLocalizedText("buyerRequirementOutput", "buyer_requirement_name_required");
+    return;
+  }
+  if (!isAuthenticated && contactOptIn && contactPhone.length < 7) {
+    setLocalizedText("buyerRequirementOutput", "buyer_requirement_phone_required");
+    return;
+  }
+
+  const categoryValue = document.getElementById("buyerRequirementCategory")?.value || "";
+  const payload = {
+    requirement_text: requirementText,
+    location: location || null,
+    category_id: categoryValue ? Number(categoryValue) : null,
+    contact_opt_in: contactOptIn,
+    allow_call: Boolean(document.getElementById("buyerRequirementAllowCall")?.checked),
+    allow_whatsapp: Boolean(document.getElementById("buyerRequirementAllowWhatsapp")?.checked),
+  };
+  const isGuest = !isAuthenticated;
+  if (isGuest) {
+    payload.guest_name = contactName;
+    payload.guest_phone = contactPhone || null;
+  } else {
+    payload.contact_name = contactName || null;
+    payload.contact_phone = contactPhone || null;
+  }
+
+  const out = await requestJSON(isGuest ? "/api/requirements/guest" : "/api/requirements", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (handleUnauthorizedResult(out, "buyerRequirementOutput")) return;
+  if (out.status === 200 && out.data?.id) {
+    setLocalizedText("buyerRequirementOutput", "buyer_requirement_submitted", { leadId: out.data.id });
+    const text = document.getElementById("buyerRequirementText");
+    if (text) text.value = "";
+    if (!isGuest) await loadMyBuyerRequirements();
+    return;
+  }
+  setJSON("buyerRequirementOutput", out);
+}
+
+async function loadMyBuyerRequirements() {
+  if (!localStorage.getItem("access_token")) {
+    setLocalizedText("buyerRequirementOutput", "buyer_requirement_login_required");
+    return;
+  }
+  const out = await requestJSON("/api/requirements/mine");
+  if (handleUnauthorizedResult(out, "buyerRequirementOutput")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedBuyerRequirements = out.data;
+    renderBuyerRequirementList();
+    return;
+  }
+  setJSON("buyerRequirementOutput", out);
+}
+
+async function deleteBuyerRequirement(leadId) {
+  if (!window.confirm(t("buyer_requirement_delete_confirm"))) return;
+  const out = await requestJSON(`/api/requirements/${Number(leadId)}`, { method: "DELETE" });
+  if (handleUnauthorizedResult(out, "buyerRequirementOutput")) return;
+  if (out.status === 200) {
+    setLocalizedText("buyerRequirementOutput", "buyer_requirement_deleted");
+    await loadMyBuyerRequirements();
+    return;
+  }
+  setJSON("buyerRequirementOutput", out);
+}
+
+function renderSupplierBookingsList() {
+  const wrap = document.getElementById("supplierBookingsList");
+  if (!wrap || lastRenderedSupplierBookings === null) return;
+  if (!lastRenderedSupplierBookings.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("supplier_no_bookings"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = lastRenderedSupplierBookings.map((booking) => `
+    <article class="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-bold text-slate-900">#${Number(booking.id)}</span>
+        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">${escapeHtml(booking.status || "")}</span>
+      </div>
+      <p class="mt-2 text-slate-700">${escapeHtml(booking.description || "")}</p>
+      <p class="mt-1 text-xs text-slate-500">${booking.guest_name ? `${escapeHtml(booking.guest_name)} · ` : ""}${booking.guest_phone ? `${escapeHtml(booking.guest_phone)} · ` : ""}${booking.created_at ? escapeHtml(new Date(booking.created_at).toLocaleString()) : ""}</p>
+    </article>`).join("");
 }
 
 async function loadSupplierBookings() {
   if (!requireAnyRole(["supplier", "admin"], "supplierBookings", "supplier_auth_required")) return;
   const out = await requestJSON("/api/suppliers/me/bookings");
   if (handleUnauthorizedResult(out, "supplierBookings")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedSupplierBookings = out.data;
+    renderSupplierBookingsList();
+    setLocalizedText(
+      "supplierBookings",
+      out.data.length ? "result_count" : "supplier_no_bookings",
+      { count: out.data.length },
+    );
+    return;
+  }
   setJSON("supplierBookings", out);
+}
+
+async function loadSupplierRequirementLeads() {
+  if (!requireAnyRole(["supplier", "admin"], "supplierRequirementOutput", "supplier_auth_required")) return;
+  const out = await requestJSON("/api/requirements/supplier-leads");
+  if (handleUnauthorizedResult(out, "supplierRequirementOutput")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedSupplierLeads = out.data;
+    renderSupplierRequirementLeads();
+    setLocalizedText(
+      "supplierRequirementOutput",
+      out.data.length ? "result_count" : "supplier_buyer_leads_empty",
+      { count: out.data.length },
+    );
+    return;
+  }
+  setJSON("supplierRequirementOutput", out);
 }
 
 async function loadMySupplierProfiles() {
   if (!requireAnyRole(["supplier", "admin"], "supplierManageOutput", "supplier_auth_required")) return;
   const out = await requestJSON("/api/suppliers/me/profiles");
   if (handleUnauthorizedResult(out, "supplierManageOutput")) return;
-  if (out.status === 200 && Array.isArray(out.data) && out.data.length > 0) {
-    activeSupplierProfileId = out.data[0].id;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    const profile = out.data[0];
+    if (!profile) {
+      ["editSupplierId", "editSpBusiness", "editSpPhone", "editSpAddress"].forEach((id) => {
+        const input = document.getElementById(id);
+        if (input) input.value = "";
+      });
+      setLocalizedText("supplierManageOutput", "supplier_no_profiles");
+      return;
+    }
+
+    activeSupplierProfileId = profile.id;
+    const values = {
+      editSupplierId: profile.id,
+      editSpBusiness: profile.business_name,
+      editSpPhone: profile.phone,
+      editSpAddress: profile.address,
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const input = document.getElementById(id);
+      if (input) input.value = value == null ? "" : String(value);
+    });
   }
   setJSON("supplierManageOutput", out);
 }
@@ -2879,11 +4748,11 @@ async function updateSupplierProfileById() {
   const address = document.getElementById("editSpAddress")?.value.trim() || "";
 
   if (!supplierId) {
-    setText("supplierManageOutput", t("error_supplier_id_required"));
+    setLocalizedText("supplierManageOutput", "error_supplier_id_required");
     return;
   }
   if (!businessName || !phone || !address) {
-    setText("supplierManageOutput", t("error_supplier_profile_fields_required"));
+    setLocalizedText("supplierManageOutput", "error_supplier_profile_fields_required");
     return;
   }
 
@@ -2912,6 +4781,47 @@ async function loadMySupplierServices() {
   if (!requireAnyRole(["supplier", "admin"], "supplierManageOutput", "supplier_auth_required")) return;
   const out = await requestJSON("/api/suppliers/me/services");
   if (handleUnauthorizedResult(out, "supplierManageOutput")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    const service = out.data[0];
+    if (!service) {
+      [
+        "editServiceId",
+        "editSvcCategoryId",
+        "editSvcItemName",
+        "editSvcItemVariant",
+        "editSvcItemDetails",
+        "editSvcPriceUnitType",
+        "editSvcPrice",
+        "editSvcAvailability",
+        "editSvcPhoto1",
+        "editSvcPhoto2",
+        "editSvcPhoto3",
+      ].forEach((id) => {
+        const input = document.getElementById(id);
+        if (input) input.value = "";
+      });
+      setLocalizedText("supplierManageOutput", "supplier_no_services");
+      return;
+    }
+
+    const values = {
+      editServiceId: service.id,
+      editSvcCategoryId: service.category_id,
+      editSvcItemName: service.item_name,
+      editSvcItemVariant: service.item_variant,
+      editSvcItemDetails: service.item_details,
+      editSvcPriceUnitType: service.price_unit_type,
+      editSvcPrice: service.price,
+      editSvcAvailability: service.availability,
+      editSvcPhoto1: service.photo_url_1,
+      editSvcPhoto2: service.photo_url_2,
+      editSvcPhoto3: service.photo_url_3,
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const input = document.getElementById(id);
+      if (input) input.value = value == null ? "" : String(value);
+    });
+  }
   setJSON("supplierManageOutput", out);
 }
 
@@ -2931,7 +4841,7 @@ async function updateSupplierServiceById() {
   const photo3 = document.getElementById("editSvcPhoto3")?.value.trim() || "";
 
   if (!serviceId) {
-    setText("supplierManageOutput", t("error_service_id_required"));
+    setLocalizedText("supplierManageOutput", "error_service_id_required");
     return;
   }
 
@@ -2939,7 +4849,7 @@ async function updateSupplierServiceById() {
   if (categoryRaw) {
     const categoryId = Number(categoryRaw);
     if (!Number.isFinite(categoryId) || categoryId <= 0) {
-      setText("supplierManageOutput", t("error_invalid_category_id"));
+      setLocalizedText("supplierManageOutput", "error_invalid_category_id");
       return;
     }
     payload.category_id = categoryId;
@@ -2947,22 +4857,22 @@ async function updateSupplierServiceById() {
   if (priceRaw) {
     const price = Number(priceRaw);
     if (!Number.isFinite(price) || price <= 0) {
-      setText("supplierManageOutput", t("error_invalid_price"));
+      setLocalizedText("supplierManageOutput", "error_invalid_price");
       return;
     }
     payload.price = price;
   }
   if (itemName) payload.item_name = itemName;
-  if (itemDetails) payload.item_details = itemDetails;
-  if (itemVariant) payload.item_variant = itemVariant;
+  payload.item_details = itemDetails;
+  payload.item_variant = itemVariant;
   if (priceUnitType) payload.price_unit_type = priceUnitType;
   if (availability) payload.availability = availability;
-  if (photo1) payload.photo_url_1 = photo1;
-  if (photo2) payload.photo_url_2 = photo2;
-  if (photo3) payload.photo_url_3 = photo3;
+  payload.photo_url_1 = photo1;
+  payload.photo_url_2 = photo2;
+  payload.photo_url_3 = photo3;
 
   if (Object.keys(payload).length === 0) {
-    setText("supplierManageOutput", t("error_supplier_service_update_fields_required"));
+    setLocalizedText("supplierManageOutput", "error_supplier_service_update_fields_required");
     return;
   }
 
@@ -2978,14 +4888,15 @@ async function deleteSupplierServiceById() {
   if (!requireAnyRole(["supplier", "admin"], "supplierManageOutput", "supplier_auth_required")) return;
   const serviceId = Number(document.getElementById("editServiceId")?.value);
   if (!serviceId) {
-    setText("supplierManageOutput", t("error_service_id_required"));
+    setLocalizedText("supplierManageOutput", "error_service_id_required");
     return;
   }
 
   const out = await requestJSON(`/api/suppliers/services/${serviceId}`, { method: "DELETE" });
   if (handleUnauthorizedResult(out, "supplierManageOutput")) return;
   if (out.status === 200) {
-    setText("supplierManageOutput", `Item deleted for Item ID: ${serviceId}`);
+    await loadMySupplierServices();
+    setLocalizedText("supplierManageOutput", "supplier_item_deleted", { serviceId });
     return;
   }
   setJSON("supplierManageOutput", out);
@@ -2995,43 +4906,49 @@ async function approveSupplier() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const supplierId = Number(document.getElementById("approveSupplierId").value);
   if (!supplierId) {
-    setText("adminOutput", t("error_supplier_id_required"));
+    setLocalizedText("adminOutput", "error_supplier_id_required");
     return;
   }
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}/approve`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) {
+    if (lastRenderedAdminPendingSuppliers !== null) await loadPendingSuppliers();
+    if (lastRenderedAdminSuppliers !== null) await loadAllSuppliersForAdmin();
+  }
 }
 
 async function blockSupplier() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const supplierId = Number(document.getElementById("blockSupplierId").value);
   if (!supplierId) {
-    setText("adminOutput", t("error_supplier_id_required"));
+    setLocalizedText("adminOutput", "error_supplier_id_required");
     return;
   }
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}/block`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200 && lastRenderedAdminSuppliers !== null) await loadAllSuppliersForAdmin();
 }
 
 async function unblockSupplier() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const supplierId = Number(document.getElementById("blockSupplierId").value);
   if (!supplierId) {
-    setText("adminOutput", t("error_supplier_id_required"));
+    setLocalizedText("adminOutput", "error_supplier_id_required");
     return;
   }
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}/unblock`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200 && lastRenderedAdminSuppliers !== null) await loadAllSuppliersForAdmin();
 }
 
-async function deleteSupplierById() {
+async function deleteSupplierById(explicitId) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const supplierId = Number(document.getElementById("deleteSupplierId").value);
+  const supplierId = Number(explicitId || document.getElementById("deleteSupplierId")?.value);
   if (!supplierId) {
-    setText("adminOutput", t("error_supplier_id_required"));
+    setLocalizedText("adminOutput", "error_supplier_id_required");
     return;
   }
   if (!window.confirm(t("admin_delete_supplier_confirm"))) return;
@@ -3039,13 +4956,17 @@ async function deleteSupplierById() {
   const out = await requestJSON(`/api/admin/suppliers/${supplierId}`, { method: "DELETE" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) {
+    if (lastRenderedAdminPendingSuppliers !== null) await loadPendingSuppliers();
+    await loadAllSuppliersForAdmin();
+  }
 }
 
-async function deleteUserById() {
+async function deleteUserById(explicitId) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const userId = Number(document.getElementById("deleteUserId").value);
+  const userId = Number(explicitId || document.getElementById("deleteUserId")?.value);
   if (!userId) {
-    setText("adminOutput", t("error_user_id_required"));
+    setLocalizedText("adminOutput", "error_user_id_required");
     return;
   }
   if (!window.confirm(t("admin_delete_user_confirm"))) return;
@@ -3053,89 +4974,363 @@ async function deleteUserById() {
   const out = await requestJSON(`/api/admin/users/${userId}`, { method: "DELETE" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) await loadUsersForAdmin();
 }
 
-async function blockUserByAdmin() {
+async function blockUserByAdmin(explicitId) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const userId = Number(document.getElementById("blockUserId").value);
+  const userId = Number(explicitId || document.getElementById("blockUserId")?.value);
   if (!userId) {
-    setText("adminOutput", t("error_user_id_required"));
+    setLocalizedText("adminOutput", "error_user_id_required");
     return;
   }
   const out = await requestJSON(`/api/admin/users/${userId}/block`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) await loadUsersForAdmin();
 }
 
-async function unblockUserByAdmin() {
+async function unblockUserByAdmin(explicitId) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const userId = Number(document.getElementById("blockUserId").value);
+  const userId = Number(explicitId || document.getElementById("blockUserId")?.value);
   if (!userId) {
-    setText("adminOutput", t("error_user_id_required"));
+    setLocalizedText("adminOutput", "error_user_id_required");
     return;
   }
   const out = await requestJSON(`/api/admin/users/${userId}/unblock`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) await loadUsersForAdmin();
+}
+
+function renderAdminUsersList() {
+  const wrap = document.getElementById("adminUserList");
+  if (!wrap || lastRenderedAdminUsers === null) return;
+  const query = (document.getElementById("adminUserFilter")?.value || "").trim().toLowerCase();
+  const rows = lastRenderedAdminUsers.filter((user) => {
+    if (!query) return true;
+    const haystack = [user.id, user.name, user.email, user.phone, user.role, roleLabel(user.role)]
+      .filter((part) => part !== null && part !== undefined)
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(query);
+  });
+  if (!rows.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_no_users"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = rows.map((user) => {
+    const isBlocked = Boolean(user.blocked);
+    const statusBadge = isBlocked
+      ? `<span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700">${escapeHtml(t("admin_status_blocked"))}</span>`
+      : `<span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">${escapeHtml(t("admin_status_active"))}</span>`;
+    const isAdmin = user.role === "admin";
+    return `
+      <article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-900">#${Number(user.id)} · ${escapeHtml(user.name || "")}</span>
+            <span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-800">${escapeHtml(roleLabel(user.role))}</span>
+            ${statusBadge}
+          </div>
+          <p class="mt-1 break-all text-xs text-slate-600">${escapeHtml(user.email || "-")} ${user.phone ? `· ${escapeHtml(user.phone)}` : ""}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="startEditAdminUser(${Number(user.id)})" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">${escapeHtml(t("admin_edit_btn"))}</button>
+          ${isAdmin ? "" : `<button type="button" onclick="${isBlocked ? "unblockUserByAdmin" : "blockUserByAdmin"}(${Number(user.id)})" class="rounded-lg border ${isBlocked ? "border-emerald-300 text-emerald-800 hover:bg-emerald-50" : "border-amber-300 text-amber-800 hover:bg-amber-50"} px-3 py-1.5 text-xs font-bold">${escapeHtml(t(isBlocked ? "admin_unblock_user_btn" : "admin_block_user_btn"))}</button>`}
+          ${isAdmin ? "" : `<button type="button" onclick="deleteUserById(${Number(user.id)})" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">${escapeHtml(t("admin_delete_btn"))}</button>`}
+        </div>
+      </article>`;
+  }).join("");
+}
+
+function startEditAdminUser(userId) {
+  const user = (lastRenderedAdminUsers || []).find((row) => Number(row.id) === Number(userId));
+  if (!user) return;
+  const idEl = document.getElementById("editUserId");
+  const nameEl = document.getElementById("managedUserName");
+  const emailEl = document.getElementById("managedUserEmail");
+  const phoneEl = document.getElementById("managedUserPhone");
+  const roleEl = document.getElementById("managedUserRole");
+  const titleEl = document.getElementById("managedUserFormTitle");
+  const cancelBtn = document.getElementById("managedUserCancelBtn");
+  if (idEl) idEl.value = String(user.id);
+  if (nameEl) nameEl.value = user.name || "";
+  if (emailEl) emailEl.value = user.email || "";
+  if (phoneEl) phoneEl.value = user.phone || "";
+  if (roleEl && (user.role === "user" || user.role === "supplier")) {
+    roleEl.value = user.role;
+    roleEl.disabled = false;
+  } else if (roleEl) {
+    roleEl.disabled = true;
+  }
+  if (titleEl) titleEl.textContent = formatMessage(t("admin_edit_user_form_title"), { id: user.id });
+  if (cancelBtn) cancelBtn.classList.remove("hidden");
+  nameEl?.focus();
+}
+
+function resetAdminUserForm() {
+  ["editUserId", "managedUserName", "managedUserEmail", "managedUserPhone"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  const roleEl = document.getElementById("managedUserRole");
+  if (roleEl) {
+    roleEl.value = "user";
+    roleEl.disabled = false;
+  }
+  const titleEl = document.getElementById("managedUserFormTitle");
+  if (titleEl) titleEl.textContent = t("admin_add_user_form_title");
+  document.getElementById("managedUserCancelBtn")?.classList.add("hidden");
 }
 
 async function loadUsersForAdmin() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const out = await requestJSON("/api/admin/users");
   if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminUsers = out.data;
+    renderAdminUsersList();
+    setLocalizedText(
+      "adminOutput",
+      out.data.length ? "result_count" : "admin_no_users",
+      { count: out.data.length },
+    );
+    return;
+  }
   setJSON("adminOutput", out);
 }
 
-async function createManagedUserByAdmin() {
+async function saveManagedUserByAdmin() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const name = document.getElementById("managedUserName").value.trim();
-  const phone = document.getElementById("managedUserPhone").value.trim();
-  const role = document.getElementById("managedUserRole").value;
-  if (!name || !phone) {
-    setText("adminOutput", "Please enter managed user name and phone.");
+  const editId = Number(document.getElementById("editUserId")?.value || 0);
+  const name = document.getElementById("managedUserName")?.value?.trim() || "";
+  const email = document.getElementById("managedUserEmail")?.value?.trim() || "";
+  const phone = document.getElementById("managedUserPhone")?.value?.trim() || "";
+  const roleEl = document.getElementById("managedUserRole");
+  const role = roleEl?.value || "user";
+
+  if (!name || (!editId && !email && !phone)) {
+    setLocalizedText("adminOutput", "error_managed_user_required");
     return;
   }
 
-  const out = await requestJSON("/api/admin/users", {
-    method: "POST",
-    body: JSON.stringify({ name, phone, role }),
+  let out;
+  if (editId) {
+    const payload = { name, phone };
+    if (email) payload.email = email;
+    if (roleEl && !roleEl.disabled) payload.role = role;
+    out = await requestJSON(`/api/admin/users/${editId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  } else {
+    const payload = { name, role };
+    if (email) payload.email = email;
+    if (phone) payload.phone = phone;
+    out = await requestJSON("/api/admin/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && out.data?.id) {
+    resetAdminUserForm();
+    await loadUsersForAdmin();
+    setLocalizedText("adminOutput", "admin_user_saved", { id: out.data.id });
+    return;
+  }
+  setJSON("adminOutput", out);
+}
+
+function createManagedUserByAdmin() {
+  return saveManagedUserByAdmin();
+}
+
+function renderAdminSuppliersList() {
+  const wrap = document.getElementById("adminSupplierList");
+  if (!wrap || lastRenderedAdminSuppliers === null) return;
+  if (!lastRenderedAdminSuppliers.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_no_suppliers_found"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = lastRenderedAdminSuppliers.map((sup) => {
+    const isApproved = Boolean(sup.approved);
+    const isBlocked = Boolean(sup.blocked);
+    return `
+      <article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-900">#${Number(sup.id)} · ${escapeHtml(sup.business_name || "")}</span>
+            <span class="rounded-full ${isApproved ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"} px-2.5 py-0.5 text-xs font-bold">${escapeHtml(t(isApproved ? "admin_status_approved" : "admin_status_pending"))}</span>
+            ${isBlocked ? `<span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700">${escapeHtml(t("admin_status_blocked"))}</span>` : ""}
+          </div>
+          <p class="mt-1 text-xs text-slate-600">${escapeHtml(sup.phone || "-")} · ${escapeHtml(sup.address || "-")}</p>
+          <p class="mt-0.5 break-all text-xs text-slate-500">${escapeHtml(sup.owner_name || "-")} · ${escapeHtml(sup.owner_email || "-")} ${sup.owner_phone ? `· ${escapeHtml(sup.owner_phone)}` : ""}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${isApproved ? "" : `<button type="button" onclick="approveSupplierById(${Number(sup.id)})" class="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-900">${escapeHtml(t("admin_approve_btn"))}</button>`}
+          <button type="button" onclick="startEditAdminSupplier(${Number(sup.id)})" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">${escapeHtml(t("admin_edit_btn"))}</button>
+          <button type="button" onclick="toggleAdminSupplierBlock(${Number(sup.id)}, ${isBlocked ? "false" : "true"})" class="rounded-lg border ${isBlocked ? "border-emerald-300 text-emerald-800 hover:bg-emerald-50" : "border-amber-300 text-amber-800 hover:bg-amber-50"} px-3 py-1.5 text-xs font-bold">${escapeHtml(t(isBlocked ? "admin_unblock_btn" : "admin_block_btn"))}</button>
+          <button type="button" onclick="deleteSupplierById(${Number(sup.id)})" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">${escapeHtml(t("admin_delete_btn"))}</button>
+        </div>
+      </article>`;
+  }).join("");
+}
+
+function startEditAdminSupplier(supplierId) {
+  const sup = (lastRenderedAdminSuppliers || []).find((row) => Number(row.id) === Number(supplierId));
+  if (!sup) return;
+  const idEl = document.getElementById("editAdminSupplierId");
+  const ownerNameEl = document.getElementById("managedSupplierOwnerName");
+  const ownerEmailEl = document.getElementById("managedSupplierOwnerEmail");
+  const ownerPhoneEl = document.getElementById("managedSupplierOwnerPhone");
+  const businessEl = document.getElementById("managedSupplierBusiness");
+  const phoneEl = document.getElementById("managedSupplierPhone");
+  const addressEl = document.getElementById("managedSupplierAddress");
+  const titleEl = document.getElementById("managedSupplierFormTitle");
+  if (idEl) idEl.value = String(sup.id);
+  if (ownerNameEl) { ownerNameEl.value = sup.owner_name || ""; ownerNameEl.disabled = true; }
+  if (ownerEmailEl) { ownerEmailEl.value = sup.owner_email || ""; ownerEmailEl.disabled = true; }
+  if (ownerPhoneEl) { ownerPhoneEl.value = sup.owner_phone || ""; ownerPhoneEl.disabled = true; }
+  if (businessEl) businessEl.value = sup.business_name || "";
+  if (phoneEl) phoneEl.value = sup.phone || "";
+  if (addressEl) addressEl.value = sup.address || "";
+  if (titleEl) titleEl.textContent = formatMessage(t("admin_edit_supplier_form_title"), { id: sup.id });
+  document.getElementById("managedSupplierCancelBtn")?.classList.remove("hidden");
+  businessEl?.focus();
+}
+
+function resetAdminSupplierForm() {
+  [
+    "editAdminSupplierId",
+    "managedSupplierOwnerName",
+    "managedSupplierOwnerEmail",
+    "managedSupplierOwnerPhone",
+    "managedSupplierBusiness",
+    "managedSupplierPhone",
+    "managedSupplierAddress",
+  ].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) { el.value = ""; el.disabled = false; }
   });
+  const titleEl = document.getElementById("managedSupplierFormTitle");
+  if (titleEl) titleEl.textContent = t("admin_add_supplier_form_title");
+  document.getElementById("managedSupplierCancelBtn")?.classList.add("hidden");
+}
+
+async function approveSupplierById(supplierId) {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const out = await requestJSON(`/api/admin/suppliers/${Number(supplierId)}/approve`, { method: "POST" });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   setJSON("adminOutput", out);
+  if (out.status === 200) {
+    if (lastRenderedAdminPendingSuppliers !== null) await loadPendingSuppliers();
+    await loadAllSuppliersForAdmin();
+  }
 }
 
-async function createManagedSupplierByAdmin() {
+async function toggleAdminSupplierBlock(supplierId, shouldBlock) {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
-  const ownerName = document.getElementById("managedSupplierOwnerName").value.trim();
-  const ownerPhone = document.getElementById("managedSupplierOwnerPhone").value.trim();
-  const businessName = document.getElementById("managedSupplierBusiness").value.trim();
-  const supplierPhone = document.getElementById("managedSupplierPhone").value.trim();
-  const address = document.getElementById("managedSupplierAddress").value.trim();
+  const path = shouldBlock ? "block" : "unblock";
+  const out = await requestJSON(`/api/admin/suppliers/${Number(supplierId)}/${path}`, { method: "POST" });
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  setJSON("adminOutput", out);
+  if (out.status === 200) await loadAllSuppliersForAdmin();
+}
 
-  if (!ownerName || !ownerPhone || !businessName || !supplierPhone || !address) {
-    setText("adminOutput", "Please fill all supplier creation fields.");
+async function loadAllSuppliersForAdmin() {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const out = await requestJSON("/api/admin/suppliers");
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminSuppliers = out.data;
+    renderAdminSuppliersList();
+    setLocalizedText(
+      "adminOutput",
+      out.data.length ? "result_count" : "admin_no_suppliers_found",
+      { count: out.data.length },
+    );
     return;
   }
+  setJSON("adminOutput", out);
+}
 
-  const out = await requestJSON("/api/admin/suppliers", {
-    method: "POST",
-    body: JSON.stringify({
+async function saveManagedSupplierByAdmin() {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const editId = Number(document.getElementById("editAdminSupplierId")?.value || 0);
+  const ownerName = document.getElementById("managedSupplierOwnerName")?.value?.trim() || "";
+  const ownerEmail = document.getElementById("managedSupplierOwnerEmail")?.value?.trim() || "";
+  const ownerPhone = document.getElementById("managedSupplierOwnerPhone")?.value?.trim() || "";
+  const businessName = document.getElementById("managedSupplierBusiness")?.value?.trim() || "";
+  const supplierPhone = document.getElementById("managedSupplierPhone")?.value?.trim() || "";
+  const address = document.getElementById("managedSupplierAddress")?.value?.trim() || "";
+
+  let out;
+  if (editId) {
+    if (!businessName || !supplierPhone || !address) {
+      setLocalizedText("adminOutput", "error_managed_supplier_required");
+      return;
+    }
+    out = await requestJSON(`/api/admin/suppliers/${editId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ business_name: businessName, phone: supplierPhone, address }),
+    });
+  } else {
+    if (!ownerName || (!ownerEmail && !ownerPhone) || !businessName || !supplierPhone || !address) {
+      setLocalizedText("adminOutput", "error_managed_supplier_required");
+      return;
+    }
+    const payload = {
       owner_name: ownerName,
-      owner_phone: ownerPhone,
       business_name: businessName,
       supplier_phone: supplierPhone,
       address,
-    }),
-  });
+    };
+    if (ownerEmail) payload.owner_email = ownerEmail;
+    if (ownerPhone) payload.owner_phone = ownerPhone;
+    out = await requestJSON("/api/admin/suppliers", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
   if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && out.data?.id) {
+    resetAdminSupplierForm();
+    await loadAllSuppliersForAdmin();
+    setLocalizedText("adminOutput", "admin_supplier_saved", { id: out.data.id });
+    return;
+  }
   setJSON("adminOutput", out);
+}
+
+function createManagedSupplierByAdmin() {
+  return saveManagedSupplierByAdmin();
+}
+
+function renderAdminBookingsList() {
+  const wrap = document.getElementById("adminBookingList");
+  if (!wrap || lastRenderedAdminBookings === null) return;
+  if (!lastRenderedAdminBookings.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_no_bookings"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = lastRenderedAdminBookings.map((booking) => `
+    <article class="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-bold text-slate-900">#${Number(booking.id)} · Supplier #${Number(booking.supplier_id)}</span>
+        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">${escapeHtml(booking.status || "")}</span>
+      </div>
+      <p class="mt-2 text-slate-700">${escapeHtml(booking.description || "")}</p>
+      <p class="mt-1 text-xs text-slate-500">${booking.guest_name ? `${escapeHtml(booking.guest_name)} · ` : ""}${booking.guest_phone ? `${escapeHtml(booking.guest_phone)} · ` : ""}${booking.created_at ? escapeHtml(new Date(booking.created_at).toLocaleString()) : ""}</p>
+    </article>`).join("");
 }
 
 async function deleteSupplierItemByAdmin() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const serviceId = Number(document.getElementById("adminDeleteServiceId").value);
   if (!serviceId) {
-    setText("adminOutput", t("error_service_id_required"));
+    setLocalizedText("adminOutput", "error_service_id_required");
     return;
   }
   const out = await requestJSON(`/api/admin/services/${serviceId}`, { method: "DELETE" });
@@ -3147,13 +5342,107 @@ async function createCategory() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const categoryName = document.getElementById("newCategoryName").value.trim();
   if (!categoryName) {
-    setText("adminOutput", t("error_category_name_required"));
+    setLocalizedText("adminOutput", "error_category_name_required");
     return;
   }
   const payload = { name: categoryName, is_enabled: false };
   const out = await requestJSON("/api/admin/categories", { method: "POST", body: JSON.stringify(payload) });
   if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200) {
+    document.getElementById("newCategoryName").value = "";
+    await loadCategories();
+  }
   setJSON("adminOutput", out);
+}
+
+async function loadAdminRequirementLeads() {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const out = await requestJSON("/api/admin/requirements");
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminRequirements = out.data;
+    renderAdminRequirementQueue();
+    setLocalizedText(
+      "adminOutput",
+      out.data.length ? "result_count" : "admin_requirements_empty",
+      { count: out.data.length },
+    );
+    return;
+  }
+  setJSON("adminOutput", out);
+}
+
+async function updateAdminRequirementStatus(leadId, status) {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  if (!["approved", "rejected"].includes(status)) {
+    setLocalizedText("adminOutput", "result_request_failed");
+    return;
+  }
+  const out = await requestJSON(`/api/admin/requirements/${Number(leadId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200) {
+    await loadAdminRequirementLeads();
+    setLocalizedText("adminOutput", "admin_requirement_status_saved", {
+      leadId,
+      status: requirementStatusLabel(status),
+    });
+    return;
+  }
+  setJSON("adminOutput", out);
+}
+
+async function deleteAdminRequirement(leadId) {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  if (!window.confirm(t("admin_requirement_delete_confirm"))) return;
+  const out = await requestJSON(`/api/admin/requirements/${Number(leadId)}`, { method: "DELETE" });
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200) {
+    await loadAdminRequirementLeads();
+    setLocalizedText("adminOutput", "api_requirement_deleted");
+    return;
+  }
+  setJSON("adminOutput", out);
+}
+
+async function setCategoryEnabled(categoryId, isEnabled) {
+  if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
+  const out = await requestJSON(`/api/admin/categories/${categoryId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ is_enabled: isEnabled }),
+  });
+  if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200) {
+    await loadCategories();
+  }
+  if (out.status === 200 && out.data?.id !== undefined) {
+    const key = out.data.is_enabled ? "admin_category_enabled" : "admin_category_disabled";
+    setLocalizedText("adminOutput", key, { category: localizedCategoryName(out.data) });
+  } else {
+    setJSON("adminOutput", out);
+  }
+}
+
+function renderAdminPendingSuppliersList() {
+  const wrap = document.getElementById("adminPendingSupplierList");
+  if (!wrap || lastRenderedAdminPendingSuppliers === null) return;
+  if (!lastRenderedAdminPendingSuppliers.length) {
+    wrap.innerHTML = `<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">${escapeHtml(t("admin_pending_empty"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = lastRenderedAdminPendingSuppliers.map((sup) => `
+    <article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+      <div class="min-w-0">
+        <p class="font-bold text-slate-900">#${Number(sup.id)} · ${escapeHtml(sup.business_name || "")}</p>
+        <p class="mt-1 text-xs text-slate-600">${escapeHtml(sup.phone || "-")} · ${escapeHtml(sup.address || "-")}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="approveSupplierById(${Number(sup.id)})" class="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-900">${escapeHtml(t("admin_approve_btn"))}</button>
+        <button type="button" onclick="deleteSupplierById(${Number(sup.id)})" class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">${escapeHtml(t("admin_delete_btn"))}</button>
+      </div>
+    </article>`).join("");
 }
 
 async function loadPendingSuppliers() {
@@ -3161,21 +5450,14 @@ async function loadPendingSuppliers() {
   const out = await requestJSON("/api/admin/pending-suppliers");
   if (handleUnauthorizedResult(out, "adminOutput")) return;
   if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminPendingSuppliers = out.data;
+    renderAdminPendingSuppliersList();
     if (out.data.length === 0) {
-      setText("adminOutput", t("admin_pending_empty"));
+      setLocalizedText("adminOutput", "admin_pending_empty");
       return;
     }
-    const lines = [t("admin_pending_hint"), ""];
-    out.data.forEach((supplier) => {
-      lines.push(
-        formatMessage(t("admin_pending_item"), {
-          supplierId: supplier.id,
-          businessName: supplier.business_name,
-          phone: supplier.phone,
-        }),
-      );
-    });
-    setText("adminOutput", lines.join("\n"));
+    setText("adminOutput", formatPendingSuppliers(out.data));
+    localizedOutputMessages.set("adminOutput", { type: "pendingSuppliers", payload: out.data });
     return;
   }
   setJSON("adminOutput", out);
@@ -3185,14 +5467,40 @@ async function loadAllBookings() {
   if (!requireRole("admin", "adminOutput", "admin_auth_required")) return;
   const out = await requestJSON("/api/admin/bookings");
   if (handleUnauthorizedResult(out, "adminOutput")) return;
+  if (out.status === 200 && Array.isArray(out.data)) {
+    lastRenderedAdminBookings = out.data;
+    renderAdminBookingsList();
+    setLocalizedText(
+      "adminOutput",
+      out.data.length ? "result_count" : "admin_no_bookings",
+      { count: out.data.length },
+    );
+    return;
+  }
   setJSON("adminOutput", out);
 }
+
+window.addEventListener("popstate", () => {
+  if (!document.getElementById("otpRoleStep")) return;
+  const hash = window.location.hash;
+  if (hash === "#otp") {
+    goToOtpStep(3, { pushHistory: false });
+  } else if (hash === "#email") {
+    goToOtpStep(2, { pushHistory: false });
+  } else {
+    editOtpRole({ pushHistory: false });
+  }
+});
 
 document.addEventListener("DOMContentLoaded", async () => {
   initTabs();
   initLanguageToggle();
   initSearchInputHandlers();
   initHomeCategoryFilters();
+  initSelfSupplierRegistration();
+  document.getElementById("primaryNavLinks")?.querySelectorAll("a, button").forEach((control) => {
+    control.addEventListener("click", closeMobileNav);
+  });
 
   // Default font mode aligns with language toggle.
   const body = document.body;
@@ -3213,6 +5521,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadCategories();
   await loadSupplierSetupProfile();
   await loadHomeCategoryItems();
+  if (currentUser && currentUser.role === "user" && document.getElementById("buyerRequirementList")) {
+    await loadMyBuyerRequirements();
+  }
 
   if (document.getElementById("supplierCards")) {
     const uiMode = document.body?.dataset?.uiMode || "v1";
@@ -3221,7 +5532,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     if (uiMode === "v2") {
-      await searchSuppliers("advanced", { silent: true });
+      renderSuppliers([], { emptyMessage: t("home_search_prompt") });
       return;
     }
     renderHomeSearchPrompt();
