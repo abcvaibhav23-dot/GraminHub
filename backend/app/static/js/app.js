@@ -7,6 +7,19 @@ let categoriesLoaded = false;
 let homeCategoryItems = [];
 let lastRenderedSearchSuppliers = [];
 let activeSupplierProfileId = null;
+let selfRegSelectedCategoryKey = "";
+let selfRegSelectedCategoryId = null;
+let selfRegUploadedPhotoUrl = "";
+let selfRegPendingPhotoFile = null;
+const SUPPLIER_WHATSAPP_REGISTER_MESSAGE =
+  "नमस्ते GraminHub टीम,\n\nमुझे अपनी दुकान GraminHub पर जोड़नी है।\n\nदुकान का नाम:\nगांव:\nक्या सामान/सेवाएं उपलब्ध हैं:\n\nकृपया मेरी दुकान जोड़ने में मदद करें।";
+const SELF_REG_TILE_CONFIG = [
+  { key: "building_material", emoji: "🧱", hi: "निर्माण सामग्री", en: "Building Materials", items: { hi: ["सीमेंट", "बालू", "गिट्टी", "सरिया", "ईंट"], en: ["Cement", "Sand", "Aggregate", "Steel", "Bricks"] } },
+  { key: "vehicle_booking", emoji: "🚜", hi: "वाहन / ट्रैक्टर", en: "Vehicles & Tractor", items: { hi: ["ट्रैक्टर ट्रॉली", "ट्रक", "पिकअप", "ऑटो"], en: ["Tractor Trolley", "Truck", "Pickup", "Auto"] } },
+  { key: "agriculture_supplies", emoji: "🌾", hi: "खेती / बीज / खाद", en: "Agriculture", items: { hi: ["बीज", "खाद", "कीटनाशक", "पंप"], en: ["Seeds", "Fertilizer", "Pesticide", "Pump"] } },
+  { key: "equipment_rental", emoji: "🏗️", hi: "मशीन / उपकरण किराया", en: "Equipment Rental", items: { hi: ["JCB", "मिक्सर मशीन", "जनरेटर", "थ्रेशर"], en: ["JCB", "Mixer Machine", "Generator", "Thresher"] } },
+  { key: "local_services", emoji: "🔧", hi: "स्थानीय सेवाएं", en: "Local Services", items: { hi: ["राजमिस्त्री", "इलेक्ट्रीशियन", "प्लंबर", "वेल्डिंग"], en: ["Mason", "Electrician", "Plumber", "Welding"] } },
+];
 let lastRenderedBuyerRequirements = null;
 let lastRenderedAdminRequirements = null;
 let lastRenderedSupplierLeads = null;
@@ -234,9 +247,79 @@ const uiText = {
     home_step_3_title: "Call या WhatsApp करें",
     home_step_3_desc: "सीधे सप्लायर से उपलब्धता और बुकिंग confirm करें।",
     home_supplier_network: "सप्लायर नेटवर्क",
-    home_supplier_cta_title: "क्या आप स्थानीय सप्लायर हैं?",
-    home_supplier_cta_desc: "अपना कारोबार बढ़ाएं और आसपास के गांवों के खरीदारों तक पहुंचें।",
-    home_login_supplier: "सप्लायर के रूप में लॉगिन",
+    home_supplier_cta_title: "अपनी दुकान GraminHub पर जोड़ें",
+    home_supplier_cta_desc: "दोनों तरीके बराबर आसान हैं — खुद ऑनलाइन जोड़ें या WhatsApp पर जानकारी भेजें।",
+    home_login_supplier: "सप्लायर लॉगिन",
+    wa_reg_kicker: "फॉर्म भरना नहीं आता? कोई बात नहीं!",
+    wa_reg_badge: "विकल्प 2 · आसान तरीका",
+    wa_reg_title: "WhatsApp पर अपनी दुकान जोड़ें",
+    wa_reg_desc: "बस अपनी दुकान का नाम, गांव और सामान की जानकारी WhatsApp पर भेजें। हमारी टीम आपकी दुकान GraminHub पर जोड़ने में मदद करेगी।",
+    wa_reg_steps_title: "क्या भेजना है?",
+    wa_reg_step_shop: "दुकान का नाम",
+    wa_reg_step_village: "गांव / कस्बा",
+    wa_reg_step_items: "क्या सामान / सेवाएं उपलब्ध हैं",
+    wa_reg_btn: "WhatsApp पर दुकान जोड़ें",
+    wa_reg_unavailable_notice: "अभी आधिकारिक WhatsApp नंबर उपलब्ध नहीं है। कृपया नीचे दिए गए माध्यम से संपर्क करें या ऊपर ऑनलाइन रजिस्ट्रेशन करें।",
+    wa_reg_fallback_title: "WhatsApp उपलब्ध नहीं है?",
+    wa_reg_fallback_call: "कॉल करें",
+    wa_reg_fallback_email: "ईमेल करें",
+    wa_reg_copy_msg_btn: "मैसेज कॉपी करें",
+    wa_reg_copy_success: "मैसेज कॉपी हो गया! अब इसे SMS या किसी भी ऐप में पेस्ट करके भेजें।",
+    wa_reg_copy_failed: "मैसेज कॉपी नहीं हो सका। कृपया सीधे कॉल या ईमेल करें।",
+    wa_reg_verification_note: "आवश्यक जानकारी और वेरिफिकेशन पूरा होने के बाद ही आपकी दुकान GraminHub पर प्रकाशित की जाएगी।",
+    wa_mkt_badge: "दुकानदारों के लिए बड़ा फायदा",
+    wa_mkt_title: "सिर्फ लिस्टिंग नहीं — WhatsApp से ग्राहक भी पाएं",
+    wa_mkt_desc: "ग्राम-वार WhatsApp प्रचार अभियान के जरिए अपने गांव और आसपास के खरीदारों तक सीधी पहुंच।",
+    wa_mkt_phase_pill: "चरण 1: मैन्युअल अनुमोदित अभियान",
+    wa_mkt_benefit_1_title: "गांव-वार प्रचार",
+    wa_mkt_benefit_1_desc: "आसपास के गांवों के खरीदारों तक टीम द्वारा स्वीकृत WhatsApp अभियान।",
+    wa_mkt_benefit_2_title: "ऑफर और स्टॉक अपडेट",
+    wa_mkt_benefit_2_desc: "नए सामान, सीज़न ऑफर और उपलब्धता की जानकारी आसानी से साझा करें।",
+    wa_mkt_benefit_3_title: "आगे ऑटोमेटेड सुविधा",
+    wa_mkt_benefit_3_desc: "ग्राहक opt-in सिस्टम तैयार होने पर स्वतः चलने वाले अभियान शुरू होंगे।",
+    reg_page_heading: "GraminHub पर अपनी दुकान जोड़ें",
+    reg_page_subheading: "नीचे दिए गए दो आसान तरीकों में से कोई भी चुनें — खुद ऑनलाइन फॉर्म भरें या सीधे WhatsApp पर जानकारी भेजें।",
+    self_reg_option_badge: "विकल्प 1 · खुद रजिस्टर करें",
+    self_reg_home_title: "मोबाइल OTP से दुकान जोड़ें",
+    self_reg_home_desc: "तस्वीर वाले विकल्प चुनें, अपनी दुकान का नाम और गांव भरें — कुछ ही मिनटों में पूरा करें।",
+    self_reg_feat_1: "मोबाइल नंबर + OTP लॉगिन",
+    self_reg_feat_2: "दुकान का नाम और गांव",
+    self_reg_feat_3: "चित्र टाइल्स से सामान / सेवाएं चुनें",
+    self_reg_feat_4: "फोटो और कीमत जोड़ें (ऐच्छिक)",
+    self_reg_title: "मोबाइल OTP से दुकान रजिस्टर करें",
+    self_reg_tab_supplier: "दुकान (OTP)",
+    self_reg_tab_account: "ईमेल / खरीदार",
+    self_reg_step1_title: "1. मोबाइल नंबर + OTP सत्यापन",
+    self_reg_otp_verified: "✓ OTP सत्यापित",
+    self_reg_owner_name_label: "आपका नाम (ऐच्छिक)",
+    self_reg_send_otp_btn: "OTP भेजें",
+    self_reg_otp_placeholder: "OTP दर्ज करें",
+    self_reg_verify_otp_btn: "OTP सत्यापित करें",
+    self_reg_step2_title: "2. दुकान का नाम और गांव",
+    self_reg_shop_label: "दुकान का नाम",
+    self_reg_shop_placeholder: "जैसे: शर्मा बिल्डिंग मटेरियल",
+    self_reg_village_label: "गांव / पता",
+    self_reg_village_placeholder: "जैसे: रामपुर, तहसील...",
+    self_reg_step3_title: "3. तस्वीर वाले विकल्पों से सामान / सेवाएं चुनें",
+    self_reg_item_label: "मुख्य सामान / सेवा का नाम",
+    self_reg_item_placeholder: "जैसे: सीमेंट, बालू, ट्रैक्टर, JCB",
+    self_reg_photo_label: "दुकान / सामान की फोटो",
+    self_reg_price_label: "कीमत (₹)",
+    self_reg_price_placeholder: "जैसे: 380",
+    self_reg_optional_badge: "ऐच्छिक",
+    self_reg_submit_btn: "दुकान सबमिट करें",
+    self_reg_otp_sent: "OTP भेज दिया गया है। कृपया OTP दर्ज करके सत्यापित करें।",
+    self_reg_otp_sent_demo: "OTP भेज दिया गया है (टेस्ट कोड: {otp})। कृपया दर्ज करें।",
+    self_reg_otp_fail_wa_hint: "OTP नहीं भेजा जा सका। आप नीचे WhatsApp पर भी अपनी दुकान जोड़ सकते हैं।",
+    self_reg_otp_invalid: "कृपया सही OTP दर्ज करें।",
+    self_reg_otp_required: "कृपया पहले मोबाइल नंबर + OTP सत्यापित करें (या नीचे WhatsApp विकल्प चुनें)।",
+    self_reg_shop_required: "कृपया दुकान का नाम और गांव/पता लिखें (पता कम से कम 5 अक्षर)।",
+    self_reg_photo_disabled: "अभी फोटो अपलोड सुविधा बंद है — आप बिना फोटो के दुकान सबमिट कर सकते हैं या WhatsApp पर भेज सकते हैं।",
+    self_reg_photo_selected: "फोटो चुनी गई है — सबमिट करते समय अपलोड होगी।",
+    self_reg_photo_uploaded: "फोटो सफलतापूर्वक अपलोड हो गई।",
+    self_reg_photo_failed: "फोटो अपलोड नहीं हो सकी। आप बिना फोटो के भी जारी रख सकते हैं।",
+    self_reg_success: "धन्यवाद! आपकी दुकान सबमिट हो गई है। आवश्यक जानकारी और वेरिफिकेशन पूरा होने के बाद ही यह GraminHub पर प्रकाशित की जाएगी।",
+    self_reg_price_invalid: "कृपया सही कीमत दर्ज करें (0 से अधिक) या खाली छोड़ें।",
     home_trust_label: "विश्वास और सुरक्षा",
     home_trust_heading: "सुरक्षित और पारदर्शी बातचीत",
     home_trust_1_title: "स्पष्ट जानकारी",
@@ -911,9 +994,79 @@ const uiText = {
     home_step_3_title: "Call or WhatsApp",
     home_step_3_desc: "Confirm availability and booking directly with the supplier.",
     home_supplier_network: "Supplier Network",
-    home_supplier_cta_title: "Are you a local supplier?",
-    home_supplier_cta_desc: "Grow your business and reach buyers across nearby villages.",
-    home_login_supplier: "Login as Supplier",
+    home_supplier_cta_title: "Add your shop on GraminHub",
+    home_supplier_cta_desc: "Both options are equally easy — register online yourself or send details on WhatsApp.",
+    home_login_supplier: "Supplier Login",
+    wa_reg_kicker: "Not comfortable filling forms? No problem!",
+    wa_reg_badge: "Option 2 · Easy Assisted",
+    wa_reg_title: "Add your shop on WhatsApp",
+    wa_reg_desc: "Just send your shop name, village, and product/service details on WhatsApp. Our team will help add your shop on GraminHub.",
+    wa_reg_steps_title: "What to send?",
+    wa_reg_step_shop: "Shop name",
+    wa_reg_step_village: "Village / Town",
+    wa_reg_step_items: "Products / services available",
+    wa_reg_btn: "Add Shop on WhatsApp",
+    wa_reg_unavailable_notice: "The official WhatsApp number is not configured right now. Please use the fallback contact options below or register online.",
+    wa_reg_fallback_title: "WhatsApp unavailable?",
+    wa_reg_fallback_call: "Call us",
+    wa_reg_fallback_email: "Email us",
+    wa_reg_copy_msg_btn: "Copy message",
+    wa_reg_copy_success: "Message copied! You can paste and send it via SMS or another app.",
+    wa_reg_copy_failed: "Could not copy message. Please call or email us instead.",
+    wa_reg_verification_note: "Your shop will be published on GraminHub only after the required details and verification are completed.",
+    wa_mkt_badge: "Major supplier benefit",
+    wa_mkt_title: "Not just a listing — reach buyers via WhatsApp",
+    wa_mkt_desc: "Direct reach to buyers in your village and nearby areas through village-wise WhatsApp promotional campaigns.",
+    wa_mkt_phase_pill: "Phase 1: Manually approved campaigns",
+    wa_mkt_benefit_1_title: "Village-wise promotions",
+    wa_mkt_benefit_1_desc: "Team-approved WhatsApp campaigns reaching buyers across nearby villages.",
+    wa_mkt_benefit_2_title: "Offers & stock updates",
+    wa_mkt_benefit_2_desc: "Easily share new items, seasonal offers, and stock availability.",
+    wa_mkt_benefit_3_title: "Automated later",
+    wa_mkt_benefit_3_desc: "Automated campaigns will roll out once the customer opt-in system is ready.",
+    reg_page_heading: "Add your shop on GraminHub",
+    reg_page_subheading: "Choose either easy option below — fill the online form yourself or send details on WhatsApp.",
+    self_reg_option_badge: "Option 1 · Self Registration",
+    self_reg_home_title: "Register with Mobile OTP",
+    self_reg_home_desc: "Pick picture tiles, enter your shop name and village — finish in a few minutes.",
+    self_reg_feat_1: "Mobile number + OTP login",
+    self_reg_feat_2: "Shop name and village",
+    self_reg_feat_3: "Select products/services with picture tiles",
+    self_reg_feat_4: "Add photo and price (optional)",
+    self_reg_title: "Register shop with Mobile OTP",
+    self_reg_tab_supplier: "Shop (OTP)",
+    self_reg_tab_account: "Email / Buyer",
+    self_reg_step1_title: "1. Mobile number + OTP verification",
+    self_reg_otp_verified: "✓ OTP verified",
+    self_reg_owner_name_label: "Your name (optional)",
+    self_reg_send_otp_btn: "Send OTP",
+    self_reg_otp_placeholder: "Enter OTP",
+    self_reg_verify_otp_btn: "Verify OTP",
+    self_reg_step2_title: "2. Shop name and village",
+    self_reg_shop_label: "Shop name",
+    self_reg_shop_placeholder: "e.g. Sharma Building Materials",
+    self_reg_village_label: "Village / Address",
+    self_reg_village_placeholder: "e.g. Rampur, Tehsil...",
+    self_reg_step3_title: "3. Select products / services using picture tiles",
+    self_reg_item_label: "Main product / service name",
+    self_reg_item_placeholder: "e.g. Cement, Sand, Tractor, JCB",
+    self_reg_photo_label: "Shop / product photo",
+    self_reg_price_label: "Price (₹)",
+    self_reg_price_placeholder: "e.g. 380",
+    self_reg_optional_badge: "Optional",
+    self_reg_submit_btn: "Submit shop",
+    self_reg_otp_sent: "OTP sent. Enter the code to verify.",
+    self_reg_otp_sent_demo: "OTP sent (dev code: {otp}). Please enter it.",
+    self_reg_otp_fail_wa_hint: "Could not send OTP. You can also add your shop via WhatsApp below.",
+    self_reg_otp_invalid: "Please enter a valid OTP.",
+    self_reg_otp_required: "Please verify your mobile number + OTP first (or use WhatsApp below).",
+    self_reg_shop_required: "Please enter shop name and village/address (at least 5 characters).",
+    self_reg_photo_disabled: "Photo upload is currently disabled — you can submit without a photo or send it on WhatsApp.",
+    self_reg_photo_selected: "Photo selected — it will upload when you submit.",
+    self_reg_photo_uploaded: "Photo uploaded successfully.",
+    self_reg_photo_failed: "Photo could not be uploaded. You can still submit without it.",
+    self_reg_success: "Thank you! Your shop has been submitted. It will be published on GraminHub only after required details and verification are completed.",
+    self_reg_price_invalid: "Please enter a valid price greater than 0, or leave blank.",
     home_trust_label: "Trust & Safety",
     home_trust_heading: "Safe and transparent communication",
     home_trust_1_title: "Clear information",
@@ -1671,6 +1824,7 @@ function applyLanguage(mode) {
     renderPopularSuppliers();
   }
   renderLocalizedCategoryControls();
+  renderSelfRegCategoryTiles();
   renderBuyerRequirementList();
   renderAdminUsersList();
   renderAdminSuppliersList();
@@ -2833,6 +2987,11 @@ function renderLocalizedCategoryControls() {
     defaultValue: "per_item",
   });
   populatePriceUnitSelect("editSvcPriceUnitType", { placeholderKey: "unit_keep_current" });
+  populatePriceUnitSelect("selfRegPriceUnit", {
+    placeholderKey: "supplier_service_price_unit_placeholder",
+    defaultValue: "per_item",
+  });
+  renderSelfRegCategoryTiles();
   renderComingSoonCategories();
   renderMarketingCategoryCards();
   renderAdminCategoryList();
@@ -3371,6 +3530,51 @@ async function loadSiteSettingsPublic() {
   applyPublicSupportContacts(out.data);
 }
 
+function normalizeWhatsappBusinessDigits(rawPhone) {
+  const digits = String(rawPhone || "").replace(/[^\d]/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
+function buildSupplierWhatsappRegisterUrl(rawPhone) {
+  const digits = normalizeWhatsappBusinessDigits(rawPhone);
+  if (digits.length < 10 || digits.length > 15) return "";
+  return `https://wa.me/${digits}?text=${encodeURIComponent(SUPPLIER_WHATSAPP_REGISTER_MESSAGE)}`;
+}
+
+async function copySupplierWhatsappMessage(buttonEl) {
+  const card = buttonEl?.closest("[data-gh-wa-register-card]") || document;
+  const statusEl = card.querySelector("[data-gh-wa-copy-status]");
+  let copied = false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(SUPPLIER_WHATSAPP_REGISTER_MESSAGE);
+      copied = true;
+    }
+  } catch (_) {
+    copied = false;
+  }
+  if (!copied) {
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = SUPPLIER_WHATSAPP_REGISTER_MESSAGE;
+      textarea.setAttribute("readonly", "readonly");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      copied = document.execCommand("copy");
+      document.body.removeChild(textarea);
+    } catch (_) {
+      copied = false;
+    }
+  }
+  if (statusEl) {
+    statusEl.textContent = t(copied ? "wa_reg_copy_success" : "wa_reg_copy_failed");
+    statusEl.classList.remove("hidden");
+  }
+}
+
 function applyPublicSupportContacts(data) {
   const email = String(data?.public_support_email || "").trim();
   const phone = String(data?.public_support_phone || "").trim();
@@ -3390,9 +3594,324 @@ function applyPublicSupportContacts(data) {
 
   const helpWhatsappLink = document.getElementById("helpWhatsappLink");
   if (helpWhatsappLink && whatsapp) {
-    const digits = whatsapp.replace(/[^\d]/g, "");
-    if (digits) helpWhatsappLink.setAttribute("href", `https://wa.me/${digits}`);
+    const digits = normalizeWhatsappBusinessDigits(whatsapp);
+    if (digits.length >= 10 && digits.length <= 15) {
+      helpWhatsappLink.setAttribute("href", `https://wa.me/${digits}`);
+    }
   }
+
+  const waRegisterUrl = buildSupplierWhatsappRegisterUrl(whatsapp);
+  const waAvailable = Boolean(waRegisterUrl);
+  document.querySelectorAll("[data-gh-wa-register-btn]").forEach((btn) => {
+    btn.setAttribute("href", waAvailable ? waRegisterUrl : "#wa-fallback");
+    btn.setAttribute("aria-disabled", waAvailable ? "false" : "true");
+    if (waAvailable) {
+      btn.setAttribute("target", "_blank");
+      btn.setAttribute("rel", "noopener noreferrer");
+    } else {
+      btn.removeAttribute("target");
+      btn.removeAttribute("rel");
+    }
+    btn.classList.toggle("hidden", !waAvailable);
+  });
+  document.querySelectorAll("[data-gh-wa-register-unavailable]").forEach((el) => {
+    el.classList.toggle("hidden", waAvailable);
+  });
+  document.querySelectorAll("[data-gh-wa-fallback-call]").forEach((link) => {
+    link.classList.toggle("hidden", !phone);
+    if (phone) link.setAttribute("href", `tel:${phone}`);
+    const phoneText = link.querySelector("[data-gh-wa-fallback-phone-text]");
+    if (phoneText) phoneText.textContent = phone;
+  });
+  document.querySelectorAll("[data-gh-wa-fallback-email]").forEach((link) => {
+    link.classList.toggle("hidden", !email);
+    if (email) link.setAttribute("href", `mailto:${email}`);
+  });
+}
+
+function switchRegisterMode(mode) {
+  const isSupplier = mode !== "account";
+  const supplierPanel = document.getElementById("selfSupplierRegPanel");
+  const accountPanel = document.getElementById("accountRegPanel");
+  const supplierBtn = document.getElementById("regModeSupplierBtn");
+  const accountBtn = document.getElementById("regModeAccountBtn");
+  if (supplierPanel) supplierPanel.classList.toggle("hidden", !isSupplier);
+  if (accountPanel) accountPanel.classList.toggle("hidden", isSupplier);
+  if (supplierBtn) {
+    supplierBtn.classList.toggle("is-active", isSupplier);
+    supplierBtn.setAttribute("aria-selected", isSupplier ? "true" : "false");
+  }
+  if (accountBtn) {
+    accountBtn.classList.toggle("is-active", !isSupplier);
+    accountBtn.setAttribute("aria-selected", !isSupplier ? "true" : "false");
+  }
+}
+
+function renderSelfRegCategoryTiles() {
+  const container = document.getElementById("selfRegCategoryTiles");
+  if (!container) return;
+  const lang = getLangMode() === "english" ? "en" : "hi";
+  const categoryByKey = new Map(categoryList.map((cat) => [cat.key, cat]));
+
+  container.innerHTML = SELF_REG_TILE_CONFIG.map((tile) => {
+    const matched = categoryByKey.get(tile.key);
+    const catId = matched ? Number(matched.id) : "";
+    const isSelected = selfRegSelectedCategoryKey === tile.key;
+    const label = tile[lang];
+    return `<button type="button" data-tile-key="${escapeHtml(tile.key)}" data-cat-id="${catId || ""}" aria-pressed="${isSelected ? "true" : "false"}" onclick="selectSelfRegCategory(this.dataset.tileKey, Number(this.dataset.catId) || null)" class="gh-picture-tile ${isSelected ? "is-selected" : ""}">
+      <span class="text-2xl leading-none" aria-hidden="true">${tile.emoji}</span>
+      <span class="text-xs font-bold text-slate-900 sm:text-sm">${escapeHtml(label)}</span>
+    </button>`;
+  }).join("");
+
+  renderSelfRegQuickItems();
+}
+
+function renderSelfRegQuickItems() {
+  const chipsWrap = document.getElementById("selfRegQuickItemChips");
+  if (!chipsWrap) return;
+  const tile = SELF_REG_TILE_CONFIG.find((entry) => entry.key === selfRegSelectedCategoryKey);
+  if (!tile) {
+    chipsWrap.classList.add("hidden");
+    chipsWrap.classList.remove("flex");
+    chipsWrap.innerHTML = "";
+    return;
+  }
+  const lang = getLangMode() === "english" ? "en" : "hi";
+  const items = tile.items[lang] || [];
+  chipsWrap.classList.remove("hidden");
+  chipsWrap.classList.add("flex");
+  chipsWrap.innerHTML = items.map((name) => `<button type="button" data-item-name="${escapeHtml(name)}" onclick="setSelfRegQuickItem(this.dataset.itemName)" class="gh-tag-chip">${escapeHtml(name)}</button>`).join("");
+}
+
+function selectSelfRegCategory(key, categoryId) {
+  selfRegSelectedCategoryKey = key || "";
+  selfRegSelectedCategoryId = categoryId || null;
+  renderSelfRegCategoryTiles();
+}
+
+function setSelfRegQuickItem(itemName) {
+  const input = document.getElementById("selfRegItemName");
+  if (input) input.value = String(itemName || "").trim();
+}
+
+function setSelfRegStatus(elementId, text, isError = false) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove("hidden", "text-rose-700", "text-emerald-800", "text-slate-700");
+  el.classList.add(isError ? "text-rose-700" : "text-emerald-800");
+}
+
+async function sendSelfSupplierOtp() {
+  const phone = document.getElementById("selfRegPhone")?.value?.trim() || "";
+  const name = document.getElementById("selfRegOwnerName")?.value?.trim() || "";
+  if (!phone) {
+    setSelfRegStatus("selfRegOtpStatus", t("register_phone_required"), true);
+    return;
+  }
+  const btn = document.getElementById("selfRegSendOtpBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const out = await requestJSON("/api/auth/otp/request", {
+      method: "POST",
+      body: JSON.stringify({ phone, role: "supplier", name: name || undefined }),
+    });
+    if (out.status === 200) {
+      document.getElementById("selfRegOtpWrap")?.classList.remove("hidden");
+      const msg = out.data?.otp
+        ? t("self_reg_otp_sent_demo").replace("{otp}", String(out.data.otp))
+        : t("self_reg_otp_sent");
+      setSelfRegStatus("selfRegOtpStatus", msg, false);
+    } else {
+      const detail = out.data?.detail ? `${out.data.detail} — ` : "";
+      setSelfRegStatus("selfRegOtpStatus", `${detail}${t("self_reg_otp_fail_wa_hint")}`, true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function verifySelfSupplierOtp() {
+  const phone = document.getElementById("selfRegPhone")?.value?.trim() || "";
+  const otp = document.getElementById("selfRegOtpCode")?.value?.trim() || "";
+  if (!phone) {
+    setSelfRegStatus("selfRegOtpStatus", t("register_phone_required"), true);
+    return;
+  }
+  if (!otp) {
+    setSelfRegStatus("selfRegOtpStatus", t("self_reg_otp_invalid"), true);
+    return;
+  }
+  const btn = document.getElementById("selfRegVerifyOtpBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const out = await requestJSON("/api/auth/otp/verify", {
+      method: "POST",
+      body: JSON.stringify({ phone, role: "supplier", otp }),
+    });
+    if (out.status === 200 && out.data?.access_token) {
+      localStorage.setItem("access_token", out.data.access_token);
+      document.getElementById("selfRegOtpVerifiedBadge")?.classList.remove("hidden");
+      setSelfRegStatus("selfRegOtpStatus", t("self_reg_otp_verified"), false);
+      await refreshCurrentUser();
+      if (selfRegPendingPhotoFile) {
+        await uploadSelfRegPhotoFile(selfRegPendingPhotoFile);
+      }
+    } else {
+      setSelfRegStatus("selfRegOtpStatus", out.data?.detail || t("self_reg_otp_invalid"), true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function uploadSelfRegPhotoFile(file) {
+  if (!file) return "";
+  const formData = new FormData();
+  formData.append("file", file);
+  try {
+    const res = await fetch("/api/suppliers/upload-image", {
+      method: "POST",
+      headers: { ...authHeader() },
+      body: formData,
+    });
+    if (res.status === 501) {
+      setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_disabled"), false);
+      selfRegPendingPhotoFile = null;
+      return "";
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.url) {
+      selfRegUploadedPhotoUrl = String(data.url);
+      selfRegPendingPhotoFile = null;
+      setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_uploaded"), false);
+      return selfRegUploadedPhotoUrl;
+    }
+    setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_failed"), true);
+    return "";
+  } catch (_) {
+    setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_failed"), true);
+    return "";
+  }
+}
+
+async function handleSelfRegPhotoSelect(event) {
+  const file = event?.target?.files?.[0] || null;
+  const preview = document.getElementById("selfRegPhotoPreview");
+  selfRegUploadedPhotoUrl = "";
+  selfRegPendingPhotoFile = file;
+  if (!file) {
+    if (preview) {
+      preview.src = "";
+      preview.classList.add("hidden");
+    }
+    document.getElementById("selfRegPhotoStatus")?.classList.add("hidden");
+    return;
+  }
+  if (preview && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove("hidden");
+  }
+  if (localStorage.getItem("access_token") && (currentUserRole === "supplier" || currentUserRole === "admin")) {
+    await uploadSelfRegPhotoFile(file);
+  } else {
+    setSelfRegStatus("selfRegPhotoStatus", t("self_reg_photo_selected"), false);
+  }
+}
+
+async function submitSelfSupplierRegistration() {
+  const resultEl = document.getElementById("selfRegResult");
+  const showResult = (msg) => {
+    if (!resultEl) return;
+    resultEl.textContent = msg;
+    resultEl.classList.remove("hidden");
+  };
+
+  if (!localStorage.getItem("access_token") || !["supplier", "admin"].includes(currentUserRole)) {
+    showResult(t("self_reg_otp_required"));
+    return;
+  }
+
+  const phone = document.getElementById("selfRegPhone")?.value?.trim() || "";
+  const businessName = document.getElementById("selfRegShopName")?.value?.trim() || "";
+  const village = document.getElementById("selfRegVillage")?.value?.trim() || "";
+  const itemName = document.getElementById("selfRegItemName")?.value?.trim() || "";
+  const priceRaw = document.getElementById("selfRegPrice")?.value?.trim() || "";
+  const priceUnitType = document.getElementById("selfRegPriceUnit")?.value?.trim() || "per_item";
+
+  if (businessName.length < 2 || village.length < 5 || phone.length < 7) {
+    showResult(t("self_reg_shop_required"));
+    return;
+  }
+
+  let parsedPrice = null;
+  if (priceRaw) {
+    parsedPrice = Number(priceRaw);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      showResult(t("self_reg_price_invalid"));
+      return;
+    }
+  }
+
+  const submitBtn = document.getElementById("selfRegSubmitBtn");
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    if (selfRegPendingPhotoFile && !selfRegUploadedPhotoUrl) {
+      await uploadSelfRegPhotoFile(selfRegPendingPhotoFile);
+    }
+
+    const profileOut = await requestJSON("/api/suppliers/profile", {
+      method: "POST",
+      body: JSON.stringify({
+        business_name: businessName,
+        phone,
+        address: village,
+      }),
+    });
+    if (profileOut.status !== 200) {
+      showResult(profileOut.data?.detail || t("result_request_failed"));
+      return;
+    }
+
+    const selectedTile = SELF_REG_TILE_CONFIG.find((entry) => entry.key === selfRegSelectedCategoryKey);
+    const serviceItemName = itemName || (selectedTile ? selectedTile[getLangMode() === "english" ? "en" : "hi"] : "");
+    if (serviceItemName && serviceItemName.length >= 2) {
+      const serviceOut = await requestJSON("/api/suppliers/services", {
+        method: "POST",
+        body: JSON.stringify({
+          category_id: selfRegSelectedCategoryId || null,
+          item_name: serviceItemName,
+          photo_url_1: selfRegUploadedPhotoUrl || null,
+          price: parsedPrice,
+          price_unit_type: priceUnitType,
+          availability: "available",
+        }),
+      });
+      if (serviceOut.status !== 200) {
+        const detail = serviceOut.data?.detail || t("result_request_failed");
+        showResult(`${t("self_reg_success")}\n(${detail})`);
+        document.getElementById("selfRegSuccessLinks")?.classList.remove("hidden");
+        document.getElementById("selfRegSuccessLinks")?.classList.add("flex");
+        return;
+      }
+    }
+
+    showResult(t("self_reg_success"));
+    document.getElementById("selfRegSuccessLinks")?.classList.remove("hidden");
+    document.getElementById("selfRegSuccessLinks")?.classList.add("flex");
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+function initSelfSupplierRegistration() {
+  if (!document.getElementById("selfSupplierRegPanel")) return;
+  populatePriceUnitSelect("selfRegPriceUnit", {
+    placeholderKey: "supplier_service_price_unit_placeholder",
+    defaultValue: "per_item",
+  });
+  renderSelfRegCategoryTiles();
 }
 
 async function loadSiteSettingsForAdmin() {
@@ -4978,6 +5497,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   initLanguageToggle();
   initSearchInputHandlers();
   initHomeCategoryFilters();
+  initSelfSupplierRegistration();
   document.getElementById("primaryNavLinks")?.querySelectorAll("a, button").forEach((control) => {
     control.addEventListener("click", closeMobileNav);
   });

@@ -437,3 +437,63 @@ pre {
     border-radius: 1.25rem;
   }
 }
+
+.gh-wa-cta-card {
+  border: 2px solid #22c55e;
+  background: linear-gradient(160deg, #ecfdf5 0%, #dcfce7 55%, #f0fdf4 100%);
+  box-shadow: 0 12px 30px rgba(21, 128, 61, 0.14);
+}
+
+.gh-wa-kicker {
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #78350f;
+}
+
+.gh-wa-primary-btn {
+  min-height: 52px;
+  background: linear-gradient(135deg, #128c45 0%, #0d6e35 100%);
+}
+
+.gh-wa-primary-btn:hover {
+  background: linear-gradient(135deg, #0f7a3c 0%, #0a592b 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(13, 110, 53, 0.28);
+}
+
+.gh-reg-mode-btn {
+  color: #334155;
+  background: transparent;
+}
+
+.gh-reg-mode-btn.is-active {
+  background: #1b5e20;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(27, 94, 32, 0.24);
+}
+
+.gh-picture-tile {
+  min-height: 82px;
+  border: 2px solid #e2e8f0;
+  background: #ffffff;
+  border-radius: 1rem;
+  padding: 0.75rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  text-align: center;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.gh-picture-tile:hover {
+  border-color: #43a047;
+  transform: translateY(-1px);
+}
+
+.gh-picture-tile.is-selected {
+  border-color: #1b5e20;
+  background: #e8f5e9;
+  box-shadow: 0 8px 18px rgba(27, 94, 32, 0.16);
+}

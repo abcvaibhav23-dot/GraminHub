@@ -12,7 +12,11 @@ from app.models.supplier import Supplier
 from app.models.user import User
 from app.schemas.booking_schema import BookingCreate, GuestBookingCreate
 from app.services.user_service import get_or_create_guest_user
-from app.services.site_setting_service import get_site_settings, seed_site_settings
+from app.services.site_setting_service import (
+    get_site_settings,
+    normalize_whatsapp_phone as _normalize_whatsapp_phone,
+    seed_site_settings,
+)
 from app.core.exceptions import ForbiddenError
 
 
@@ -28,13 +32,6 @@ def _get_approved_supplier(db: Session, supplier_id: int) -> Supplier:
     if not supplier:
         raise NotFoundError("Supplier not found, not approved, or blocked")
     return supplier
-
-
-def _normalize_whatsapp_phone(phone: str) -> str:
-    digits = "".join(ch for ch in phone if ch.isdigit())
-    if len(digits) == 10:
-        return f"91{digits}"
-    return digits
 
 
 def _create_booking_record(

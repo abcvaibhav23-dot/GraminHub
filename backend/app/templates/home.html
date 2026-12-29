@@ -198,6 +198,35 @@
   </div>
 </section>
 
+<section id="supplierRegistration" class="mt-8 scroll-mt-28 rounded-3xl border border-emerald-200/80 bg-white p-5 shadow-sm sm:p-8">
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p data-ui-i18n="home_supplier_network" class="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">सप्लायर नेटवर्क</p>
+      <h2 data-ui-i18n="home_supplier_cta_title" class="font-display mt-1 text-2xl font-extrabold text-slate-900">अपनी दुकान GraminHub पर जोड़ें</h2>
+      <p data-ui-i18n="home_supplier_cta_desc" class="mt-1 text-sm text-slate-600">दोनों तरीके बराबर आसान हैं — खुद ऑनलाइन जोड़ें या WhatsApp पर जानकारी भेजें।</p>
+    </div>
+    <a href="/login" data-ui-i18n="home_login_supplier" class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50">Supplier लॉगिन</a>
+  </div>
+  <div class="grid items-stretch gap-5 lg:grid-cols-2">
+    <article class="flex h-full flex-col justify-between rounded-3xl border border-brand-200 bg-gradient-to-br from-brand-700 to-teal-800 p-5 text-white sm:p-7">
+      <div>
+        <span class="inline-flex rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-extrabold text-amber-200" data-ui-i18n="self_reg_option_badge">विकल्प 1 · खुद रजिस्टर करें</span>
+        <h3 data-ui-i18n="self_reg_home_title" class="font-display mt-4 text-2xl font-extrabold leading-snug">मोबाइल OTP से दुकान जोड़ें</h3>
+        <p data-ui-i18n="self_reg_home_desc" class="mt-2 text-sm leading-6 text-emerald-50">तस्वीर वाले विकल्प चुनें, अपनी दुकान का नाम और गांव भरें — कुछ ही मिनटों में पूरा करें।</p>
+      </div>
+      <div class="mt-5">
+        <a href="/register" class="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-amber-400 px-5 py-3 text-base font-extrabold text-slate-950 hover:bg-amber-300">
+          <span data-ui-i18n="footer_register_supplier">सप्लायर के रूप में रजिस्टर करें</span>
+        </a>
+      </div>
+    </article>
+    {% include "partials/whatsapp_supplier_cta.html" %}
+  </div>
+  <div class="mt-5">
+    {% include "partials/whatsapp_marketing_benefit.html" %}
+  </div>
+</section>
+
 <section class="mt-8 rounded-2xl border border-amber-200 bg-amber-50/80 p-6 shadow-sm">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>

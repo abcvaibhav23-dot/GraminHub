@@ -22,7 +22,11 @@ from app.core.logging_config import setup_logging
 from app.core.request_context import set_request_id
 from app.core.seo_keywords import SEO_META_KEYWORDS
 from app.services.supplier_service import seed_default_categories, sync_supplier_id_sequence
-from app.services.site_setting_service import seed_site_settings
+from app.services.site_setting_service import (
+    SUPPLIER_WHATSAPP_REGISTER_MESSAGE,
+    build_supplier_whatsapp_register_url,
+    seed_site_settings,
+)
 from app import models  # noqa: F401 - ensures model metadata is imported
 from app.domains.bookings.router import router as v2_bookings_router
 from app.domains.suppliers.router import router as v2_suppliers_router
@@ -113,6 +117,10 @@ templates.env.globals["seo_keywords_meta"] = SEO_META_KEYWORDS
 templates.env.globals["public_support_email"] = settings.PUBLIC_SUPPORT_EMAIL
 templates.env.globals["public_support_phone"] = settings.PUBLIC_SUPPORT_PHONE
 templates.env.globals["public_support_whatsapp"] = settings.PUBLIC_SUPPORT_WHATSAPP
+templates.env.globals["supplier_whatsapp_register_message"] = SUPPLIER_WHATSAPP_REGISTER_MESSAGE
+templates.env.globals["supplier_whatsapp_register_url"] = build_supplier_whatsapp_register_url(
+    settings.PUBLIC_SUPPORT_WHATSAPP
+)
 templates.env.globals["app_env"] = settings.APP_ENV
 templates.env.globals["ui_mode"] = settings.UI_MODE
 templates.env.globals["show_demo_hints"] = settings.SHOW_DEMO_HINTS
